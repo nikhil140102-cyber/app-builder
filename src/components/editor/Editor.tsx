@@ -67,6 +67,7 @@ export function Editor() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const [exporting, setExporting] = useState(false);
   const [layout, updateLayout] = useEditorLayout();
+  const rightView = useEditor((s) => s.rightView);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const [sharing, setSharing] = useState(false);
@@ -158,6 +159,18 @@ export function Editor() {
             <PanelIcon side="right" />
           </button>
         </div>
+        <button
+          className={`btn backend-btn${rightView === 'backend' ? ' on' : ''}`}
+          aria-pressed={rightView === 'backend'}
+          title="App settings: name, theme, bottom navigation, backend (Supabase / Firebase) and APIs"
+          onClick={() => {
+            if (!layout.rightOpen) updateLayout({ rightOpen: true });
+            useEditor.getState().setRightView(rightView === 'backend' ? 'design' : 'backend');
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" /></svg>
+          Backend
+        </button>
         <div className="grow" />
         <span className={`save${save === 'error' ? ' error' : ''}`} aria-live="polite">{saveText}</span>
         <button className="btn" disabled={!canUndo} onClick={() => useEditor.getState().undo()} title="Undo (Ctrl+Z)">↶ Undo</button>

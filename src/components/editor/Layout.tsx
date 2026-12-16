@@ -14,8 +14,8 @@ export interface EditorLayout {
 
 const KEY = `${brand.storagePrefix}:editor-layout`;
 export const LAYOUT_DEFAULTS: EditorLayout = {
-  leftW: 260,
-  rightW: 300,
+  leftW: 280,
+  rightW: 320,
   leftOpen: true,
   rightOpen: true,
   structure: { open: false, dock: 'left', x: 300, y: 120 },

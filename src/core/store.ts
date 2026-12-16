@@ -36,6 +36,9 @@ interface EditorState {
   undo: () => void;
   redo: () => void;
   select: (id: string | null) => void;
+  /** Right panel: the selected widget / page ("design"), or app-wide settings ("backend"). */
+  rightView: 'design' | 'backend';
+  setRightView: (v: 'design' | 'backend') => void;
   setPage: (id: string) => void;
   setMode: (mode: 'edit' | 'preview') => void;
   /** Preview navigation: remembers where you came from. */
@@ -118,7 +121,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ doc: next, past: [...past, doc], future: future.slice(1), lastKey: null, ...reconcile(next, pageId, selectedId) });
   },
 
-  select: (id) => set({ selectedId: id }),
+  select: (id) => set(id ? { selectedId: id, rightView: 'design' } : { selectedId: id }),
+  rightView: 'design',
+  setRightView: (v) => set({ rightView: v }),
   setPage: (id) => set({ pageId: id, selectedId: null, formValues: {} }),
   setMode: (mode) => set({ mode, selectedId: null, history: [], pageItem: null, itemHistory: [], formValues: {} }),
   goTo: (id, item) => {

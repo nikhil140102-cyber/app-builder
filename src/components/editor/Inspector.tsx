@@ -32,7 +32,13 @@ import { ORG_PATTERN } from '@/codegen/helpers';
 import { FieldControl } from './FieldControl';
 import { rowFieldNames, splitList, toRows, useSampleRows } from '@/widgets/data';
 
-const GROUP_ORDER: FieldGroup[] = ['Content', 'Search & filter', 'Style', 'Action', 'Layout'];
+/** Widget settings tabs, like Elementor: what it says, how it looks, and spacing / position. */
+type TabId = 'content' | 'style' | 'advanced';
+const TABS: { id: TabId; label: string; icon: string; groups: FieldGroup[] }[] = [
+  { id: 'content', label: 'Content', groups: ['Content', 'Search & filter', 'Action'], icon: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>' },
+  { id: 'style', label: 'Style', groups: ['Style'], icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>' },
+  { id: 'advanced', label: 'Advanced', groups: ['Layout'], icon: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>' },
+];
 
 /** Collapsible inspector section; remembers open/closed per section name. */
 function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
@@ -141,6 +147,21 @@ function WidgetSettings({ id }: { id: string }) {
     });
     return [...names];
   }, [page]);
+  const [tab, setTabState] = useState<TabId>(() => {
+    try {
+      return (sessionStorage.getItem('app-builder:tab') as TabId) || 'content';
+    } catch {
+      return 'content';
+    }
+  });
+  const setTab = (v: TabId) => {
+    setTabState(v);
+    try {
+      sessionStorage.setItem('app-builder:tab', v);
+    } catch {
+      /* ignore */
+    }
+  };
   if (!hit) return null;
   const def = getWidget(hit.node.type);
   if (!def) return <p className="note">This widget type is not installed.</p>;
@@ -151,30 +172,53 @@ function WidgetSettings({ id }: { id: string }) {
     <div className="props">
       <p className="lbl">Selected</p>
       <h2 className="selname">{def.label}</h2>
-      {GROUP_ORDER.map((g) => {
-        const fields = visible.filter((f) => (f.group ?? 'Content') === g);
-        if (!fields.length) return null;
-        return (
-          <Section key={g} title={g} defaultOpen={g !== 'Layout'}>
-            {fields.map((f) => (
-              <FieldControl
-                key={f.key}
-                id={`p-${f.key}`}
-                field={f}
-                value={props[f.key]}
-                onChange={(v) => setProp(id, f.key, v)}
-                suggestions={f.suggest === 'pageFields' ? pageFields : f.suggest === 'rowFields' ? rowFields : undefined}
-                insertable={insideData && BINDABLE.has(f.key) && (f.kind === 'text' || f.kind === 'textarea') ? rowFields : undefined}
-              />
-            ))}
-          </Section>
-        );
-      })}
-      <div className="actions">
-        <button className="btn" aria-label="Move up" title="Move up (Alt+↑)" onClick={() => moveSelected(-1)}>↑</button>
-        <button className="btn" aria-label="Move down" title="Move down (Alt+↓)" onClick={() => moveSelected(1)}>↓</button>
-        <button className="btn" onClick={duplicateSelected} title="Ctrl+D">Duplicate</button>
-        <button className="btn danger" onClick={deleteSelected} title="Delete key">Delete</button>
+      <div className="tabs" role="tablist" aria-label="Widget settings">
+        {TABS.map((tb) => {
+          const has = tb.groups.some((g) => visible.some((f) => (f.group ?? 'Content') === g)) || tb.id === 'advanced';
+          if (!has) return null;
+          return (
+            <button key={tb.id} role="tab" aria-selected={tab === tb.id} className={tab === tb.id ? 'cur' : ''} onClick={() => setTab(tb.id)}>
+              <span aria-hidden dangerouslySetInnerHTML={{ __html: tb.icon }} />
+              {tb.label}
+            </button>
+          );
+        })}
+      </div>
+      <div className="tabpane" role="tabpanel" key={tab}>
+        {(TABS.find((tb) => tb.id === tab) ?? TABS[0]).groups.map((g) => {
+          const fields = visible.filter((f) => (f.group ?? 'Content') === g);
+          if (!fields.length) return null;
+          const controls = fields.map((f) => (
+            <FieldControl
+              key={f.key}
+              id={`p-${f.key}`}
+              field={f}
+              value={props[f.key]}
+              onChange={(v) => setProp(id, f.key, v)}
+              suggestions={f.suggest === 'pageFields' ? pageFields : f.suggest === 'rowFields' ? rowFields : undefined}
+              insertable={insideData && BINDABLE.has(f.key) && (f.kind === 'text' || f.kind === 'textarea') ? rowFields : undefined}
+            />
+          ));
+          // One group in a tab: no extra heading. Several (Content, Search & filter, When tapped): small headings.
+          const groupsInTab = (TABS.find((tb) => tb.id === tab) ?? TABS[0]).groups.filter((x) => visible.some((f) => (f.group ?? 'Content') === x));
+          return groupsInTab.length > 1 ? (
+            <Section key={g} title={g === 'Action' ? 'When tapped' : g}>
+              {controls}
+            </Section>
+          ) : (
+            <div key={g} className="tabgroup">
+              {controls}
+            </div>
+          );
+        })}
+        {tab === 'advanced' && (
+          <div className="actions">
+            <button className="btn" aria-label="Move up" title="Move up (Alt+↑)" onClick={() => moveSelected(-1)}>↑ Up</button>
+            <button className="btn" aria-label="Move down" title="Move down (Alt+↓)" onClick={() => moveSelected(1)}>↓ Down</button>
+            <button className="btn" onClick={duplicateSelected} title="Ctrl+D">Duplicate</button>
+            <button className="btn danger" onClick={deleteSelected} title="Delete key">Delete</button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -333,8 +377,17 @@ function AppSettings() {
   if (!doc) return null;
   return (
     <section className="props">
-      <p className="lbl">App</p>
-      <Section title="App details" defaultOpen={false}>
+      <div className="panelhead">
+        <div>
+          <p className="lbl">Backend</p>
+          <h2 className="selname">App settings</h2>
+        </div>
+        <button className="btn small" onClick={() => useEditor.getState().setRightView('design')} title="Back to the selected widget">
+          ← Design
+        </button>
+      </div>
+      <p className="note" style={{ margin: 0 }}>Set these once: they apply to the whole app.</p>
+      <Section title="App details" defaultOpen>
         <FieldControl id="app-name" field={{ key: 'name', label: 'App name', kind: 'text' }} value={doc.name} onChange={(v) => updateApp({ name: String(v) })} />
         <FieldControl
           id="app-org"
@@ -374,16 +427,18 @@ function AppSettings() {
 export function Inspector() {
   const selectedId = useEditor((s) => s.selectedId);
   const mode = useEditor((s) => s.mode);
+  const view = useEditor((s) => s.rightView);
   return (
     <aside className="side right">
       {mode === 'preview' ? (
         <p className="note">Preview mode: tap buttons and tabs on the phone to try your app. Press Esc or Stop preview to keep editing.</p>
+      ) : view === 'backend' ? (
+        <AppSettings />
       ) : selectedId ? (
         <WidgetSettings id={selectedId} />
       ) : (
         <PageSettings />
       )}
-      {mode === 'edit' && <AppSettings />}
     </aside>
   );
 }
