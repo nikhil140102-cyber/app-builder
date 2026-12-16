@@ -17,10 +17,12 @@ import {
   setStartPage,
   toggleNavPage,
   updateApp,
+  updateTheme,
   updateNavItem,
   updatePage,
 } from '@/core/actions';
 import { LAYOUT_FIELDS } from '@/core/layoutFields';
+import { FONTS } from '@/core/schema';
 import { getWidget } from '@/core/registry';
 import { currentPage, useEditor } from '@/core/store';
 import { findNode, walkNodes } from '@/core/tree';
@@ -334,7 +336,6 @@ function AppSettings() {
       <p className="lbl">App</p>
       <Section title="App details" defaultOpen={false}>
         <FieldControl id="app-name" field={{ key: 'name', label: 'App name', kind: 'text' }} value={doc.name} onChange={(v) => updateApp({ name: String(v) })} />
-        <FieldControl id="app-primary" field={{ key: 'primary', label: 'Brand colour (theme seed)', kind: 'color' }} value={doc.theme.primary} onChange={(v) => updateApp({ primary: String(v) })} />
         <FieldControl
           id="app-org"
           field={{ key: 'org', label: 'App ID prefix', kind: 'text', help: 'Your reversed domain, e.g. com.yourcompany. Used for the Play Store / App Store id. Set it before the first export.' }}
@@ -342,6 +343,26 @@ function AppSettings() {
           onChange={(v) => updateApp({ org: String(v).trim().toLowerCase() })}
         />
         {doc.org && !ORG_PATTERN.test(doc.org) && <p className="error" style={{ margin: 0, fontSize: 12 }}>Use lowercase words separated by dots, like com.yourcompany.</p>}
+      </Section>
+      <Section title="Theme" defaultOpen={false}>
+        <p className="note" style={{ margin: 0 }}>
+          One look for the whole app. Changing a value here also updates every widget and page that uses it.
+        </p>
+        <FieldControl id="th-primary" field={{ key: 'primary', label: 'Brand colour', kind: 'color' }} value={doc.theme.primary} onChange={(v) => updateTheme({ primary: String(v) })} />
+        <FieldControl id="th-text" field={{ key: 'text', label: 'Heading colour', kind: 'color' }} value={doc.theme.text} onChange={(v) => updateTheme({ text: String(v) })} />
+        <FieldControl id="th-bg" field={{ key: 'background', label: 'Page background', kind: 'color' }} value={doc.theme.background} onChange={(v) => updateTheme({ background: String(v) })} />
+        <FieldControl
+          id="th-radius"
+          field={{ key: 'radius', label: 'Corner radius (buttons and cards)', kind: 'number', min: 0, max: 40 }}
+          value={doc.theme.radius}
+          onChange={(v) => updateTheme({ radius: Number(v) })}
+        />
+        <FieldControl
+          id="th-font"
+          field={{ key: 'font', label: 'Font', kind: 'select', options: FONTS, help: 'Google Fonts are added to the exported Flutter app automatically.' }}
+          value={doc.theme.font}
+          onChange={(v) => updateTheme({ font: String(v) })}
+        />
       </Section>
       <NavSettings />
       <BackendSettings />

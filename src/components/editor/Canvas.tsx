@@ -1,5 +1,5 @@
 'use client';
-import { useContext, useMemo, useRef, type CSSProperties, type DragEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, type CSSProperties, type DragEvent } from 'react';
 import { EditRowContext } from '@/core/editRow';
 import { pageSource } from '@/core/pageSource';
 import { canDrop, dropAt } from '@/core/actions';
@@ -269,6 +269,18 @@ export function Canvas({ standalone = false }: { standalone?: boolean }) {
   // Edit mode: pages opened from a Data list show that list's first row instead of {{field}}.
   const src = useMemo(() => (doc && page && mode === 'edit' ? pageSource(doc, page.id) : null), [doc, page, mode]);
   const pageSample = useSampleRows(src ? doc : null, src)?.[0] ?? null;
+  const font = doc?.theme.font ?? 'System';
+  // Load the theme's Google font so the preview phone shows it.
+  useEffect(() => {
+    if (font === 'System' || typeof document === 'undefined') return;
+    const id = `gf-${font.replace(/\s+/g, '-')}`;
+    if (document.getElementById(id)) return;
+    const link = document.createElement('link');
+    link.id = id;
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(font).replace(/%20/g, '+')}:wght@400;500;600;700;800&display=swap`;
+    document.head.appendChild(link);
+  }, [font]);
   if (!page || !doc) return null;
   const isStart = doc.pages[0].id === page.id;
   const size = DEVICES[device];
@@ -278,7 +290,7 @@ export function Canvas({ standalone = false }: { standalone?: boolean }) {
       {!standalone && <StageToolbar />}
       <div
         className={`phone ${mode === 'edit' ? 'editing' : 'preview'}`}
-        style={{ background: page.background, width: size.w + 20, height: size.h + 20, zoom }}
+        style={{ background: page.background, width: size.w + 20, height: size.h + 20, zoom, fontFamily: font === 'System' ? undefined : `'${font}', system-ui, sans-serif`, ['--app-primary' as string]: doc.theme.primary }}
       >
         <div className="status">
           <span>9:41</span>

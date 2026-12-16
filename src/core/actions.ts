@@ -2,15 +2,17 @@
 import { newId } from './ids';
 import { getWidget } from './registry';
 import { currentPage, useEditor } from './store';
-import { cloneWithNewIds, containsId, createNode, findNode, listFor } from './tree';
-import type { AppDoc, PageDoc, WidgetNode } from './types';
+import { cloneWithNewIds, containsId, createNode, findNode, listFor, walkNodes } from './tree';
+import { brand } from '@/config/brand';
+import type { AppDoc, AppTheme, PageDoc, WidgetNode } from './types';
 
 /** All editing operations live here so UI components stay thin. */
 
 const pageOf = (doc: AppDoc) => doc.pages.find((p) => p.id === useEditor.getState().pageId) ?? doc.pages[0];
 
 export function addWidget(type: string) {
-  const node = createNode(type);
+  const doc0 = useEditor.getState().doc;
+  const node = doc0 ? themed(createNode(type), doc0.theme) : createNode(type);
   const { selectedId } = useEditor.getState();
   useEditor.getState().update((doc) => {
     const page = pageOf(doc);
@@ -46,7 +48,7 @@ export function dropAt(item: DragItem, parentId: string, index: number) {
   useEditor.getState().update((doc) => {
     const page = pageOf(doc);
     let node;
-    if (item.kind === 'new') node = createNode(item.type);
+    if (item.kind === 'new') node = themed(createNode(item.type), doc.theme);
     else {
       const hit = findNode(page.nodes, item.id);
       if (!hit) return;
@@ -122,7 +124,7 @@ export function addPage() {
   const id = newId('p');
   useEditor.getState().update((doc) => {
     const n = doc.pages.length + 1;
-    doc.pages.push({ id, name: `Page ${n}`, title: `Page ${n}`, showAppBar: true, background: '#FFFFFF', requiresLogin: false, nodes: [] });
+    doc.pages.push({ id, name: `Page ${n}`, title: `Page ${n}`, showAppBar: true, background: doc.theme.background, requiresLogin: false, nodes: [] });
   });
   useEditor.getState().setPage(id);
 }
@@ -166,6 +168,48 @@ export function updateApp(patch: { name?: string; primary?: string; org?: string
     },
     { key: `app:${Object.keys(patch).join()}` },
   );
+}
+
+/* ---------- theme ---------- */
+
+const same = (a: unknown, b: unknown) => typeof a === 'string' && typeof b === 'string' && a.toUpperCase() === b.toUpperCase();
+/** Widgets whose "radius" follows the theme's corner radius. */
+const RADIUS_TYPES = new Set(['button', 'card']);
+/** Colour settings that follow the theme's text colour. */
+const TEXT_KEYS = new Set(['color']);
+
+/**
+ * Changes the app theme. Like global colours in WordPress, every widget still using
+ * the old value is updated too, so the whole app changes in one step (undo restores it).
+ */
+export function updateTheme(patch: Partial<AppTheme>) {
+  useEditor.getState().update(
+    (doc) => {
+      const old = { ...doc.theme };
+      Object.assign(doc.theme, patch);
+      for (const page of doc.pages) {
+        if (patch.background !== undefined && same(page.background, old.background)) page.background = patch.background;
+        walkNodes(page.nodes, (n) => {
+          for (const [k, v] of Object.entries(n.props)) {
+            if (patch.primary !== undefined && same(v, old.primary)) n.props[k] = patch.primary;
+            else if (patch.text !== undefined && TEXT_KEYS.has(k) && same(v, old.text)) n.props[k] = patch.text;
+          }
+          if (patch.radius !== undefined && RADIUS_TYPES.has(n.type) && n.props.radius === old.radius) n.props.radius = patch.radius;
+        });
+      }
+    },
+    { key: `theme:${Object.keys(patch).join()}` },
+  );
+}
+
+/** New widgets start in the app's theme (brand colour, text colour, corner radius). */
+export function themed(node: WidgetNode, theme: AppTheme): WidgetNode {
+  const p = node.props;
+  if (node.type === 'button' && p.bg === brand.defaultPrimary) p.bg = theme.primary;
+  if (RADIUS_TYPES.has(node.type) && typeof p.radius === 'number') p.radius = theme.radius;
+  if ((node.type === 'heading' || node.type === 'text') && typeof p.color === 'string' && same(p.color, '#1B1B1B')) p.color = theme.text;
+  if ((node.type === 'icon' || node.type === 'iconbutton') && same(p.color, brand.defaultPrimary)) p.color = theme.primary;
+  return node;
 }
 
 /* ---------- clipboard ---------- */

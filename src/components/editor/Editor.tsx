@@ -13,6 +13,17 @@ import { ShareDialog } from './ShareDialog';
 import { publishPreview } from '@/core/previews';
 import { Inspector } from './Inspector';
 import { LeftPanel } from './LeftPanel';
+import { Resizer, StructureBox, useEditorLayout } from './Layout';
+
+function PanelIcon({ side }: { side: 'left' | 'right' }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d={side === 'left' ? 'M9 5v14' : 'M15 5v14'} />
+      <rect x={side === 'left' ? 4.5 : 15.5} y="6" width="3.5" height="12" rx="1" fill="currentColor" stroke="none" opacity=".35" />
+    </svg>
+  );
+}
 
 type SaveState = 'saved' | 'saving' | 'error';
 
@@ -55,6 +66,9 @@ export function Editor() {
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
   const [exporting, setExporting] = useState(false);
+  const [layout, updateLayout] = useEditorLayout();
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const [sharing, setSharing] = useState(false);
   const save = useAutosave();
 
@@ -103,6 +117,20 @@ export function Editor() {
     return () => window.removeEventListener('keydown', onKey);
   }, [exporting, sharing]);
 
+  // Panel shortcuts: Ctrl+Shift+[ / ] toggle the side panels, Ctrl+Shift+L the Structure box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey) return;
+      if (e.code === 'BracketLeft') updateLayout({ leftOpen: !layoutRef.current.leftOpen });
+      else if (e.code === 'BracketRight') updateLayout({ rightOpen: !layoutRef.current.rightOpen });
+      else if (e.code === 'KeyL') updateLayout({ structure: { ...layoutRef.current.structure, open: !layoutRef.current.structure.open } });
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [updateLayout]);
+
   if (!doc) return null;
   const saveText = save === 'saving' ? 'Saving…' : save === 'error' ? (storage.label === 'your account' ? 'Not saved — check your internet or sign in again' : 'Not saved — check the server') : `Saved in ${storage.label}`;
 
@@ -114,6 +142,22 @@ export function Editor() {
           {brand.name}
         </Link>
         <span className="pill">{doc.name}</span>
+        <div className="viewbtns" role="group" aria-label="Panels">
+          <button className={`ico${layout.leftOpen ? ' on' : ''}`} aria-pressed={layout.leftOpen} title="Widgets and pages panel (Ctrl+Shift+[)" onClick={() => updateLayout({ leftOpen: !layout.leftOpen })}>
+            <PanelIcon side="left" />
+          </button>
+          <button
+            className={`ico${layout.structure.open ? ' on' : ''}`}
+            aria-pressed={layout.structure.open}
+            title="Structure: every widget on this page (Ctrl+Shift+L)"
+            onClick={() => updateLayout({ structure: { ...layout.structure, open: !layout.structure.open } })}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden><path d="M4 6h10M8 12h12M8 18h12M4 6v12" /></svg>
+          </button>
+          <button className={`ico${layout.rightOpen ? ' on' : ''}`} aria-pressed={layout.rightOpen} title="Settings panel (Ctrl+Shift+])" onClick={() => updateLayout({ rightOpen: !layout.rightOpen })}>
+            <PanelIcon side="right" />
+          </button>
+        </div>
         <div className="grow" />
         <span className={`save${save === 'error' ? ' error' : ''}`} aria-live="polite">{saveText}</span>
         <button className="btn" disabled={!canUndo} onClick={() => useEditor.getState().undo()} title="Undo (Ctrl+Z)">↶ Undo</button>
@@ -126,10 +170,26 @@ export function Editor() {
         <button className="btn primary" onClick={() => setExporting(true)}>Export app</button>
         <AccountChip />
       </header>
-      <div className="main">
-        <LeftPanel />
+      <div
+        className="main"
+        style={{
+          gridTemplateColumns: `${layout.leftOpen ? `${layout.leftW}px 6px` : ''} minmax(0, 1fr) ${layout.rightOpen ? `6px ${layout.rightW}px` : ''}`,
+        }}
+      >
+        {layout.leftOpen && (
+          <>
+            <LeftPanel />
+            <Resizer side="left" width={layout.leftW} onWidth={(w) => updateLayout({ leftW: w })} />
+          </>
+        )}
         <Canvas />
-        <Inspector />
+        {layout.rightOpen && (
+          <>
+            <Resizer side="right" width={layout.rightW} onWidth={(w) => updateLayout({ rightW: w })} />
+            <Inspector />
+          </>
+        )}
+        <StructureBox layout={layout} update={updateLayout} />
       </div>
       {exporting && <ExportDialog doc={doc} onClose={() => setExporting(false)} />}
       {sharing && <ShareDialog onClose={() => setSharing(false)} />}

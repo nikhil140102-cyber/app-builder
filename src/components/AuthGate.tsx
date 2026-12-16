@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useAccount } from '@/core/account';
 import { displayName, signOut, useAuth } from '@/core/auth';
 import { needsLogin } from '@/core/storage';
+import { usePrefs } from '@/core/prefs';
+import { Avatar } from './Avatar';
 
 /** Shows children only to signed-in users; sends everyone else to /login. */
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -41,11 +43,22 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 export function AccountChip() {
   const { user } = useAuth();
   const { isAdmin } = useAccount();
-  if (!needsLogin || !user) return null;
+  const prefs = usePrefs();
+  // Local mode has no accounts, but the Profile page (colours, picture) still works.
+  if (!needsLogin)
+    return (
+      <Link className="account who-link" href="/profile" title="Profile and appearance">
+        <Avatar src={prefs.avatar} name="You" size={28} />
+      </Link>
+    );
+  if (!user) return null;
   return (
     <span className="account">
       {isAdmin && <Link className="btn small" href="/admin">Admin</Link>}
-      <span className="who" title={user.email ?? ''}>{displayName(user)}</span>
+      <Link className="who-link" href="/profile" title="Profile and appearance">
+        <Avatar src={prefs.avatar} name={displayName(user)} size={28} />
+        <span className="who">{displayName(user)}</span>
+      </Link>
       <button className="btn small" onClick={signOut}>Sign out</button>
     </span>
   );

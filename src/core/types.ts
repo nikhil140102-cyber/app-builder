@@ -24,13 +24,27 @@ export interface PageDoc {
   nodes: WidgetNode[];
 }
 
+/** App-wide look, like a WordPress theme: new widgets use it, and changing it updates every place it is used. */
+export interface AppTheme {
+  /** Brand colour: buttons, highlights and the Material colour seed. */
+  primary: string;
+  /** Main text colour for headings and text. */
+  text: string;
+  /** Default page background. */
+  background: string;
+  /** Corner radius for buttons and cards. */
+  radius: number;
+  /** Font family: System or a Google font. */
+  font: string;
+}
+
 export interface AppDoc {
   schemaVersion: number;
   id: string;
   name: string;
   /** Reverse-domain prefix for the app id, e.g. com.yourcompany → com.yourcompany.my_app */
   org: string;
-  theme: { primary: string };
+  theme: AppTheme;
   /** Bottom navigation bar shared by the pages listed in items. */
   nav: AppNav;
   /** Where the generated app keeps users and data. */

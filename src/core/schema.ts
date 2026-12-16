@@ -47,6 +47,9 @@ function cleanPage(raw: unknown): PageDoc {
 }
 
 /** Upgrades an older document and validates its shape. Throws InvalidProjectError. */
+/** Fonts offered in App → Theme (Google Fonts, plus the phone's own font). */
+export const FONTS = ['System', 'Inter', 'Poppins', 'Roboto', 'Lato', 'Montserrat', 'Nunito', 'Open Sans'];
+
 export function migrate(input: unknown): AppDoc {
   if (!isObj(input)) throw new InvalidProjectError('This file is not a project.');
   let doc = input;
@@ -90,7 +93,13 @@ export function migrate(input: unknown): AppDoc {
     id: typeof doc.id === 'string' && SAFE_ID.test(doc.id) ? doc.id : newId('p'),
     name: typeof doc.name === 'string' && doc.name ? doc.name : 'Untitled app',
     org: typeof doc.org === 'string' && doc.org ? doc.org : DEFAULT_ORG,
-    theme: { primary: typeof theme.primary === 'string' ? theme.primary : brand.defaultPrimary },
+    theme: {
+      primary: typeof theme.primary === 'string' ? theme.primary : brand.defaultPrimary,
+      text: typeof theme.text === 'string' && /^#[0-9a-f]{6}$/i.test(theme.text) ? theme.text : '#1B1B1B',
+      background: typeof theme.background === 'string' && /^#[0-9a-f]{6}$/i.test(theme.background) ? theme.background : '#FFFFFF',
+      radius: typeof theme.radius === 'number' && theme.radius >= 0 && theme.radius <= 40 ? theme.radius : 12,
+      font: typeof theme.font === 'string' && FONTS.includes(theme.font) ? theme.font : 'System',
+    },
     nav,
     backend: { ...backend },
     apis,

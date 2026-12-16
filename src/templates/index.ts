@@ -14,7 +14,7 @@ export interface Template {
 
 function shell(name: string, pages: PageDoc[], primary = brand.defaultPrimary): AppDoc {
   const now = new Date().toISOString();
-  return { schemaVersion: CURRENT_SCHEMA, id: newId('p'), name, org: DEFAULT_ORG, theme: { primary }, nav: { enabled: false, items: [] }, backend: { provider: 'none', supabaseUrl: '', supabaseKey: '', firebaseProjectId: '', loginPageId: '' }, apis: [], share: { enabled: false, token: '' }, github: { repo: '', webUrl: '' }, pages, createdAt: now, updatedAt: now };
+  return { schemaVersion: CURRENT_SCHEMA, id: newId('p'), name, org: DEFAULT_ORG, theme: { primary, text: '#1B1B1B', background: '#FFFFFF', radius: 12, font: 'System' }, nav: { enabled: false, items: [] }, backend: { provider: 'none', supabaseUrl: '', supabaseKey: '', firebaseProjectId: '', loginPageId: '' }, apis: [], share: { enabled: false, token: '' }, github: { repo: '', webUrl: '' }, pages, createdAt: now, updatedAt: now };
 }
 
 const blank: Template = {

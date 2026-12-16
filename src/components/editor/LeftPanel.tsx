@@ -139,7 +139,8 @@ function Pages() {
   );
 }
 
-function Layers() {
+/** The page's widget tree (shown in the floating Structure box). */
+export function StructureTree() {
   const page = useEditor(currentPage);
   const selectedId = useEditor((s) => s.selectedId);
   if (!page) return null;
@@ -154,12 +155,7 @@ function Layers() {
       if (n.children) walk(n.children, depth + 1);
     });
   walk(page.nodes, 0);
-  return (
-    <section>
-      <p className="lbl">Layers</p>
-      <div className="tree">{rows.length ? rows : <p className="note">This page is empty.</p>}</div>
-    </section>
-  );
+  return <div className="tree">{rows.length ? rows : <p className="note">This page is empty.</p>}</div>;
 }
 
 export function LeftPanel() {
@@ -168,7 +164,6 @@ export function LeftPanel() {
       <Tips />
       <Palette />
       <Pages />
-      <Layers />
     </aside>
   );
 }
