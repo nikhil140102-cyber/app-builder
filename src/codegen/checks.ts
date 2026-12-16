@@ -89,6 +89,17 @@ export function checkProject(doc: AppDoc): Check[] {
         if (t === 'save' && keys.size === 0)
           out.push({ level: 'warning', message: `A "Save the form" button on "${page.name}" has no form fields on its page to save.`, pageId: page.id });
       }
+      if (n.type === 'total') {
+        usesData = true;
+        if (String(n.props.source) === 'api') {
+          if (!doc.apis.some((a) => a.id === n.props.api)) out.push({ level: 'warning', message: `A Total on "${page.name}" has no API chosen.`, pageId: page.id });
+        } else {
+          needsBackend = true;
+          if (!String(n.props.table ?? '').trim()) out.push({ level: 'warning', message: `A Total on "${page.name}" has no table name.`, pageId: page.id });
+        }
+        if (String(n.props.calc) !== 'count' && !String(n.props.field ?? '').trim())
+          out.push({ level: 'warning', message: `A Total on "${page.name}" has no number field to add up (e.g. amount).`, pageId: page.id });
+      }
       if (n.type === 'datalist') {
         usesData = true;
         if (String(n.props.source) === 'api') {
@@ -107,7 +118,7 @@ export function checkProject(doc: AppDoc): Check[] {
     const listFilters = new Set<string>();
     walkNodes(page.nodes, (n) => {
       if (TAP_WIDGETS.has(n.type) && tapKind(n.props) === 'filter') filterTaps.add(String(n.props.filterField ?? '').trim() || 'filter');
-      if (n.type === 'datalist') splitList(n.props.filterBy).forEach((k) => listFilters.add(k));
+      if (n.type === 'datalist' || n.type === 'total') splitList(n.props.filterBy).forEach((k) => listFilters.add(k));
     });
     for (const k of listFilters) {
       if (!keys.has(k) && !filterTaps.has(k))

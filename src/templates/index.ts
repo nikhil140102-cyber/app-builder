@@ -456,4 +456,79 @@ const foodDelivery: Template = {
   },
 };
 
-export const templates: Template[] = [blank, foodDelivery, cafeOrdering, shopTabs, membersApp, otpLogin, login];
+/** Simple monthly expense tracker: enter expenses by hand, see totals on top and a table below. */
+const expenseTracker: Template = {
+  id: 'expenses',
+  name: 'Expense tracker',
+  description: 'Enter expenses by hand; pick a month to see the total, spending by sector, monthly average and a table of entries (Supabase).',
+  build: (name) => {
+    const home = newId('p'), add = newId('p');
+    const GREEN = '#0F7F64';
+    const MONTHS = ['December 2026', 'November 2026', 'October 2026', 'January 2027'];
+    const SECTORS = ['Food', 'Rent', 'Bills', 'Travel', 'Shopping', 'Health', 'Other'];
+    const byMonth = { filterBy: 'month', searchIn: 'month' };
+
+    /** One line of "Spent by sector": Food | ₹4,250 (for the chosen month). */
+    const sectorLine = (c: string) =>
+      W('row', { justify: 'spaceBetween', equal: true }, [
+        W('text', { text: c, size: 15, color: '#1B1B1B' }),
+        W('total', { label: '', field: 'amount', calc: 'sum', prefix: '₹', where: c, filterBy: 'month', searchIn: 'month, category', size: 15, color: '#1B1B1B', align: 'right' }),
+      ]);
+    /** A table cell. */
+    const cell = (text: string, opts: Record<string, string | number> = {}) => W('text', { text, size: 13, color: '#1B1B1B', ...opts });
+
+    const doc = shell(
+      name,
+      [
+        {
+          id: home, name: 'Expenses', title: name, showAppBar: true, background: '#F5F7F6', requiresLogin: false,
+          nodes: [
+            W('dropdown', { label: 'Month', options: ['All months', ...MONTHS].join('\n'), field: 'month' }),
+            // Overall calculation
+            W('card', { bg: GREEN, radius: 20 }, [
+              W('total', { label: 'Total spent', field: 'amount', calc: 'sum', prefix: '₹', ...byMonth, size: 34, color: '#FFFFFF' }),
+              W('row', { equal: true }, [
+                W('total', { label: 'Monthly average', field: 'amount', calc: 'perGroup', groupBy: 'month', prefix: '₹', size: 18, color: '#FFFFFF' }),
+                W('total', { label: 'Entries', field: 'amount', calc: 'count', prefix: '', ...byMonth, size: 18, color: '#FFFFFF' }),
+              ]),
+            ]),
+            W('button', { label: '+ Add expense', tap: 'page', action: add, bg: GREEN }),
+            // Spending by sector
+            W('heading', { text: 'Spent by sector', size: 18, weight: '700' }),
+            W('card', { radius: 16 }, SECTORS.map(sectorLine)),
+            // Table of entries
+            W('heading', { text: 'All entries', size: 18, weight: '700' }),
+            W('card', { radius: 16 }, [
+              W('row', { equal: true, gap: 6 }, [
+                cell('Item', { weight: '700' }),
+                cell('Sector', { weight: '700' }),
+                cell('Month', { weight: '700' }),
+                cell('Amount', { weight: '700', align: 'right' }),
+              ]),
+              W('divider'),
+              W('datalist', { source: 'table', table: 'expenses', limit: 500, empty: 'No entries yet. Tap “+ Add expense”.', ...byMonth }, [
+                W('row', { equal: true, gap: 6 }, [cell('{{title}}'), cell('{{category}}'), cell('{{month}}', { color: '#6B6B6B' }), cell('₹{{amount}}', { weight: '600', align: 'right' })]),
+              ]),
+            ]),
+          ],
+        },
+        {
+          id: add, name: 'Add expense', title: 'Add expense', showAppBar: true, background: '#FFFFFF', requiresLogin: false,
+          nodes: [
+            W('input', { label: 'Item', hint: 'Groceries, petrol, electricity bill…', field: 'title' }),
+            W('input', { label: 'Amount (₹)', hint: '1250', keyboard: 'number', field: 'amount' }),
+            W('dropdown', { label: 'Sector', options: SECTORS.join('\n'), field: 'category' }),
+            W('dropdown', { label: 'Month', options: MONTHS.join('\n'), field: 'month' }),
+            W('button', { label: 'Save expense', tap: 'save', saveTo: 'table', table: 'expenses', message: 'Expense saved', after: home, bg: GREEN }),
+            W('button', { label: 'Cancel', tap: 'back', bg: '#FFFFFF', fg: '#1B1B1B' }),
+          ],
+        },
+      ],
+      GREEN,
+    );
+    doc.backend = { ...doc.backend, provider: 'supabase' };
+    return doc;
+  },
+};
+
+export const templates: Template[] = [blank, foodDelivery, expenseTracker, cafeOrdering, shopTabs, membersApp, otpLogin, login];

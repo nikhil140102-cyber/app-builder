@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { dartColor as dC, hex, n, s } from '@/codegen/helpers';
 import type { WidgetDefinition } from '@/core/types';
 
@@ -58,27 +59,33 @@ export const row: WidgetDefinition = {
   icon: '<rect x="3" y="8" width="6" height="8" rx="1.5"/><rect x="15" y="8" width="6" height="8" rx="1.5"/>',
   container: 'horizontal',
   rowFit: 'expanded',
-  defaultProps: { justify: 'spaceBetween', gap: 8 },
+  defaultProps: { justify: 'spaceBetween', gap: 8, equal: false },
   fields: [
     { key: 'justify', label: 'Distribution', kind: 'select', options: ['spaceBetween', 'start', 'center', 'end'], optionLabels: ['Spread out', 'Left', 'Centre', 'Right'] },
     { key: 'gap', label: 'Gap between items', kind: 'number', min: 0, max: 48 },
+    { key: 'equal', label: 'Equal-width columns (table)', kind: 'boolean', help: 'Every item gets the same width, so rows line up like a table.' },
   ],
   Render: ({ props: p, renderChildren }) =>
-    renderChildren?.({ justifyContent: JUSTIFY_CSS[s(p.justify)] ?? 'flex-start', gap: n(p.gap) }),
+    renderChildren?.({
+      justifyContent: JUSTIFY_CSS[s(p.justify)] ?? 'flex-start',
+      gap: n(p.gap),
+      // Children read this to share the width equally (see .dz.h > .w in globals.css).
+      ...(p.equal === true ? ({ '--colflex': '1 1 0' } as CSSProperties) : {}),
+    }),
   toFlutter: ({ props: p }, ctx) => {
     const I = ' '.repeat(ctx.indent);
     return `Row(
 ${I}  mainAxisAlignment: MainAxisAlignment.${JUSTIFY_CSS[s(p.justify)] ? s(p.justify) : 'start'},
 ${I}  spacing: ${n(p.gap)},
 ${I}  children: [
-${ctx.renderChildren({ inRow: true, extraIndent: 4 })}
+${ctx.renderChildren({ inRow: true, extraIndent: 4, equal: p.equal === true })}
 ${I}  ],
 ${I})`;
   },
   toReactNative: ({ props: p }, ctx) => {
     const I = ' '.repeat(ctx.indent);
     return `<View style={{ flexDirection: 'row', justifyContent: '${JUSTIFY_CSS[s(p.justify)] ?? 'flex-start'}', alignItems: 'center', gap: ${n(p.gap)} }}>
-${ctx.renderChildren({ inRow: true, extraIndent: 2 })}
+${ctx.renderChildren({ inRow: true, extraIndent: 2, equal: p.equal === true })}
 ${I}</View>`;
   },
 };

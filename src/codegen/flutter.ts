@@ -32,14 +32,14 @@ export function generateFlutter(doc: AppDoc): GeneratedFile[] {
       if (nd.type === 'input') u.inputs = true;
       // Search / filter needs the page's field state (value(), setValue(), changes).
       if (isTap(nd) && usesPageState(nd.props)) u.inputs = true;
-      if (nd.type === 'datalist' && String(nd.props.filterBy ?? '').trim()) u.inputs = true;
+      if ((nd.type === 'datalist' || nd.type === 'total') && String(nd.props.filterBy ?? '').trim()) u.inputs = true;
       if (isTap(nd) && usesBackend(nd.props)) {
         u.actions = true;
         const saveToApi = tapKind(nd.props) === 'save' && String(nd.props.saveTo) === 'api';
         if (saveToApi) u.api = true;
         else u.backend = true;
       }
-      if (nd.type === 'datalist') {
+      if (nd.type === 'datalist' || nd.type === 'total') {
         u.dataList = true;
         if (String(nd.props.source) === 'api') u.api = true;
         else u.backend = true;

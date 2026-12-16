@@ -64,6 +64,7 @@ export const TAP_FIELDS: FieldDef[] = [
     label: 'Filter name',
     kind: 'text',
     group: 'Action',
+    suggest: 'pageFields',
     showIf: (p) => tapKind(p) === 'filter',
     help: 'Must also be in the Data list\'s "Filter by", e.g. category.',
   },

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   addApi,
   deletePage,
@@ -23,11 +23,12 @@ import {
 import { LAYOUT_FIELDS } from '@/core/layoutFields';
 import { getWidget } from '@/core/registry';
 import { currentPage, useEditor } from '@/core/store';
-import { findNode } from '@/core/tree';
+import { findNode, walkNodes } from '@/core/tree';
+import { ancestors, pageFieldNames, pageSource } from '@/core/pageSource';
 import type { FieldDef, FieldGroup } from '@/core/types';
 import { ORG_PATTERN } from '@/codegen/helpers';
 import { FieldControl } from './FieldControl';
-import { toRows } from '@/widgets/data';
+import { rowFieldNames, splitList, toRows, useSampleRows } from '@/widgets/data';
 
 const GROUP_ORDER: FieldGroup[] = ['Content', 'Search & filter', 'Style', 'Action', 'Layout'];
 
@@ -110,9 +111,34 @@ function PageSettings() {
   );
 }
 
+/** Text settings that may hold {{field}} data: they get an "Insert data" row. */
+const BINDABLE = new Set(['text', 'title', 'subtitle', 'trailing', 'label', 'src', 'alt', 'message', 'url']);
+
 function WidgetSettings({ id }: { id: string }) {
   const page = useEditor(currentPage);
+  const doc = useEditor((s) => s.doc);
   const hit = page ? findNode(page.nodes, id) : null;
+  // Where this widget's data comes from: itself (list / total), the list it sits in, or the list that opens this page.
+  const source = useMemo(() => {
+    if (!doc || !page || !hit) return null;
+    if (hit.node.type === 'datalist' || hit.node.type === 'total') return hit.node.props;
+    const path = ancestors(page.nodes, id) ?? [];
+    const list = [...path].reverse().find((n) => n.type === 'datalist');
+    return list ? list.props : pageSource(doc, page.id);
+  }, [doc, page, hit, id]);
+  const insideData = useMemo(() => {
+    if (!doc || !page || !hit || hit.node.type === 'datalist' || hit.node.type === 'total') return false;
+    return (ancestors(page.nodes, id) ?? []).some((n) => n.type === 'datalist') || !!pageSource(doc, page.id);
+  }, [doc, page, hit, id]);
+  const rowFields = rowFieldNames(useSampleRows(source ? doc : null, source));
+  const pageFields = useMemo(() => {
+    if (!page) return [];
+    const names = new Set(pageFieldNames(page.nodes));
+    walkNodes(page.nodes, (n) => {
+      if (n.type === 'datalist' || n.type === 'total') splitList(n.props.filterBy).forEach((k) => names.add(k));
+    });
+    return [...names];
+  }, [page]);
   if (!hit) return null;
   const def = getWidget(hit.node.type);
   if (!def) return <p className="note">This widget type is not installed.</p>;
@@ -129,7 +155,15 @@ function WidgetSettings({ id }: { id: string }) {
         return (
           <Section key={g} title={g} defaultOpen={g !== 'Layout'}>
             {fields.map((f) => (
-              <FieldControl key={f.key} id={`p-${f.key}`} field={f} value={props[f.key]} onChange={(v) => setProp(id, f.key, v)} />
+              <FieldControl
+                key={f.key}
+                id={`p-${f.key}`}
+                field={f}
+                value={props[f.key]}
+                onChange={(v) => setProp(id, f.key, v)}
+                suggestions={f.suggest === 'pageFields' ? pageFields : f.suggest === 'rowFields' ? rowFields : undefined}
+                insertable={insideData && BINDABLE.has(f.key) && (f.kind === 'text' || f.kind === 'textarea') ? rowFields : undefined}
+              />
             ))}
           </Section>
         );

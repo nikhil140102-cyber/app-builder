@@ -1,9 +1,44 @@
 import { useEffect, useState } from 'react';
 import { dartString as dS, n, s } from '@/codegen/helpers';
+import { EditRowContext } from '@/core/editRow';
 import { useEditor } from '@/core/store';
 import type { AppDoc, Props, WidgetDefinition } from "@/core/types";
 
 type Item = Record<string, unknown>;
+
+/** Sample rows for Edit mode and the settings panel, cached per source so each API is read once. */
+const sampleCache = new Map<string, Promise<Item[]>>();
+export function useSampleRows(doc: AppDoc | null, p: Props | null): Item[] | null {
+  const api = doc && p && s(p.source) === 'api' ? doc.apis.find((a) => a.id === s(p.api)) : undefined;
+  const key =
+    doc && p
+      ? s(p.source) === 'api'
+        ? `api|${api?.url ?? ''}|${api?.listPath ?? ''}`
+        : `table|${s(p.table)}|${doc.backend.provider}|${doc.backend.supabaseUrl}|${doc.backend.supabaseKey.length}`
+      : '';
+  const [rows, setRows] = useState<Item[] | null>(null);
+  useEffect(() => {
+    if (!doc || !p || !key) {
+      setRows(null);
+      return;
+    }
+    let alive = true;
+    let job = sampleCache.get(key);
+    if (!job) {
+      job = loadPreviewRows(doc, { ...p, limit: 5 }, 5).catch(() => [] as Item[]);
+      sampleCache.set(key, job);
+    }
+    job.then((r) => alive && setRows(r));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return rows;
+}
+
+/** Field names of a sample row, e.g. ["strMeal", "strMealThumb", "idMeal"]. */
+export const rowFieldNames = (rows: Item[] | null) => (rows?.[0] ? Object.keys(rows[0]).filter((k) => !k.startsWith('_')) : []);
 
 /** "search, category" → ["search", "category"] */
 export const splitList = (v: unknown) =>
@@ -50,8 +85,8 @@ export function toRows(json: unknown, listPath: string): Item[] {
 }
 
 /** Loads real rows for Preview: APIs straight from the browser, Supabase tables through its REST API. */
-export async function loadPreviewRows(doc: AppDoc, p: Props): Promise<Item[]> {
-  const limit = Math.max(1, Math.min(50, n(p.limit) || 20));
+export async function loadPreviewRows(doc: AppDoc, p: Props, cap = 50): Promise<Item[]> {
+  const limit = Math.max(1, Math.min(cap, n(p.limit) || 20));
   if (s(p.source) === 'api') {
     const api = doc.apis.find((a) => a.id === s(p.api));
     if (!api?.url) throw new Error('Choose an API for this list.');
@@ -90,6 +125,8 @@ export const dataList: WidgetDefinition = {
       label: 'Filter by (fields on this page)',
       kind: 'text',
       group: 'Search & filter',
+      suggest: 'pageFields',
+      multi: true,
       help: 'The "Save as" name of a search box, dropdown or filter chips on this page, e.g. search. Several: search, category',
     },
     {
@@ -97,6 +134,8 @@ export const dataList: WidgetDefinition = {
       label: 'Look in (row fields)',
       kind: 'text',
       group: 'Search & filter',
+      suggest: 'rowFields',
+      multi: true,
       showIf: (p) => !!s(p.filterBy).trim(),
       help: 'Which fields of each row to search, e.g. strMeal or title, category. Empty = all fields.',
     },
@@ -128,13 +167,16 @@ export const dataList: WidgetDefinition = {
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [mode, key, doc?.apis, doc?.backend]);
 
+    const samples = useSampleRows(mode === 'edit' ? doc : null, p);
     if (mode === 'edit') {
+      const sample = samples?.[0] ?? null;
       return (
         <div className="x-datalist">
           <div className="x-datalist-head">
-            Repeats for each row of {s(p.source) === 'api' ? doc?.apis.find((a) => a.id === s(p.api))?.name ?? 'an API' : `"${s(p.table)}"`}. Write {'{{field}}'} in any text.
+            Repeats for each row of {s(p.source) === 'api' ? doc?.apis.find((a) => a.id === s(p.api))?.name ?? 'an API' : `"${s(p.table)}"`}.{' '}
+            {sample ? 'Showing the first row as a sample.' : 'Write {{field}} in any text.'}
           </div>
-          {renderChildren?.({ gap: 8 })}
+          <EditRowContext.Provider value={sample}>{renderChildren?.({ gap: 8 })}</EditRowContext.Provider>
         </div>
       );
     }
@@ -187,6 +229,185 @@ ${I})`;
     return `{/* Data list: loads real rows in the Flutter export. Shown once here as a preview. */}
 ${I}<View style={{ gap: 8 }}>
 ${ctx.renderChildren({ inRow: false, extraIndent: 2 })}
+${I}</View>`;
+  },
+};
+
+/** Same rule as formatAmount() in the exported app: Indian grouping, decimals only when needed. */
+export function formatAmount(v: number): string {
+  const whole = Number.isInteger(v);
+  return v.toLocaleString('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+}
+
+/** Works out a sum / count / average from rows (same maths as DataTotal in the exported app). */
+export function workTotal(rows: Item[], p: Props): number {
+  const num = (r: Item) => Number(fillPreview(`{{${s(p.field)}}}`, r).replace(/[^0-9.-]/g, '')) || 0;
+  const sum = rows.reduce((a, r) => a + num(r), 0);
+  switch (s(p.calc)) {
+    case 'count':
+      return rows.length;
+    case 'average':
+      return rows.length ? sum / rows.length : 0;
+    case 'perGroup': {
+      const groups = new Set(rows.map((r) => fillPreview(`{{${s(p.groupBy)}}}`, r)));
+      return groups.size ? sum / groups.size : 0;
+    }
+    default:
+      return sum;
+  }
+}
+
+/** Queries a Total / list filters by: values typed on the page plus the fixed "Only rows containing" text. */
+const totalQueries = (p: Props, read: (k: string) => string) => [...splitList(p.filterBy).map(read), s(p.where)];
+
+export const dataTotal: WidgetDefinition = {
+  type: 'total',
+  label: 'Total',
+  category: 'Data',
+  icon: '<path d="M6 4h12M6 20h12M7 4l6 8-6 8"/>',
+  defaultProps: {
+    label: 'Total spent',
+    source: 'table',
+    table: 'expenses',
+    api: '',
+    limit: 1000,
+    field: 'amount',
+    calc: 'sum',
+    groupBy: 'month',
+    prefix: '₹',
+    suffix: '',
+    where: '',
+    filterBy: '',
+    searchIn: '',
+    size: 28,
+    color: '#1B1B1B',
+    align: 'left',
+  },
+  fields: [
+    { key: 'label', label: 'Label', kind: 'text' },
+    { key: 'source', label: 'Get rows from', kind: 'select', options: ['table', 'api'], optionLabels: ['A database table / collection', 'An API'] },
+    { key: 'table', label: 'Table / collection name', kind: 'text', showIf: (p) => s(p.source) !== 'api' },
+    { key: 'api', label: 'API', kind: 'api', showIf: (p) => s(p.source) === 'api' },
+    {
+      key: 'calc',
+      label: 'Show',
+      kind: 'select',
+      options: ['sum', 'count', 'average', 'perGroup'],
+      optionLabels: ['Total (sum)', 'How many rows', 'Average per row', 'Average per group (e.g. per month)'],
+    },
+    { key: 'field', label: 'Number field', kind: 'text', suggest: 'rowFields', showIf: (p) => s(p.calc) !== 'count', help: 'The row field to add up, e.g. amount.' },
+    { key: 'groupBy', label: 'Group by field', kind: 'text', suggest: 'rowFields', showIf: (p) => s(p.calc) === 'perGroup', help: 'e.g. month → the total divided by the number of months.' },
+    { key: 'prefix', label: 'Before the number', kind: 'text', help: 'e.g. ₹' },
+    { key: 'suffix', label: 'After the number', kind: 'text' },
+    { key: 'limit', label: 'Read at most (rows)', kind: 'number', min: 1, max: 5000 },
+    {
+      key: 'where',
+      label: 'Only rows containing',
+      kind: 'text',
+      group: 'Search & filter',
+      help: 'Fixed filter, e.g. Food for a "Food" total. Empty = all rows.',
+    },
+    {
+      key: 'filterBy',
+      label: 'Filter by (fields on this page)',
+      kind: 'text',
+      group: 'Search & filter',
+      suggest: 'pageFields',
+      multi: true,
+      help: 'The "Save as" name of dropdowns / search boxes / filter chips on this page, e.g. month, category.',
+    },
+    {
+      key: 'searchIn',
+      label: 'Look in (row fields)',
+      kind: 'text',
+      group: 'Search & filter',
+      suggest: 'rowFields',
+      multi: true,
+      help: 'Which row fields the filters check, e.g. month, category. Empty = all fields.',
+    },
+    { key: 'size', label: 'Number size', kind: 'number', min: 12, max: 60, group: 'Style' },
+    { key: 'align', label: 'Alignment', kind: 'select', options: ['left', 'right'], optionLabels: ['Left', 'Right'], group: 'Style' },
+    { key: 'color', label: 'Colour', kind: 'color', group: 'Style' },
+  ],
+  Render: function TotalView({ props: p, mode }) {
+    const doc = useEditor((st) => st.doc);
+    const formValues = useEditor((st) => st.formValues);
+    const [rows, setRows] = useState<Item[] | null>(null);
+    const [note, setNote] = useState('');
+    const key = `${s(p.source)}|${s(p.table)}|${s(p.api)}|${n(p.limit)}`;
+
+    useEffect(() => {
+      if (mode !== 'preview' || !doc) return;
+      let alive = true;
+      setRows(null);
+      setNote('');
+      loadPreviewRows(doc, p, 1000).then(
+        (r) => alive && setRows(r),
+        (e: Error) => alive && (setRows([]), setNote(e.message === 'sample' ? 'Real total appears once the backend is set (App → Backend).' : e.message)),
+      );
+      return () => {
+        alive = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mode, key, doc?.apis, doc?.backend]);
+
+    let value = '₹ 12,345';
+    if (mode === 'preview') {
+      if (!rows) value = '…';
+      else if (note) value = '—';
+      else {
+        const shown = rows.filter((r) => rowMatches(r, totalQueries(p, (k) => formValues[k] ?? ''), splitList(p.searchIn)));
+        const v = workTotal(shown, p);
+        value = `${s(p.prefix)}${s(p.calc) === 'count' ? v : formatAmount(v)}${s(p.suffix)}`;
+      }
+    } else {
+      value = `${s(p.prefix)}${s(p.calc) === 'count' ? '12' : '12,345'}${s(p.suffix)}`;
+    }
+    return (
+      <div className="x-total" style={{ color: s(p.color) || undefined, alignItems: s(p.align) === 'right' ? 'flex-end' : undefined, textAlign: s(p.align) === 'right' ? 'right' : undefined }}>
+        {s(p.label) && <div className="x-total-label">{s(p.label)}</div>}
+        <div className="x-total-value" style={{ fontSize: n(p.size) || 28 }}>
+          {value}
+        </div>
+        {mode === 'preview' && note && <div className="x-datalist-note">{note}</div>}
+      </div>
+    );
+  },
+  toFlutter: ({ props: p }, ctx) => {
+    const I = ' '.repeat(ctx.indent);
+    const limit = Math.max(1, n(p.limit) || 1000);
+    let load: string;
+    if (s(p.source) === 'api') {
+      const api = ctx.doc.apis.find((a) => a.id === s(p.api));
+      load = api ? `() => Api.getList(${dS(api.url)}, ${dS(api.listPath)}, limit: ${limit})` : `() async => <Map<String, dynamic>>[]`;
+    } else {
+      load = `() => Backend.list(${dS(s(p.table).trim() || 'items')}, limit: ${limit})`;
+    }
+    const by = splitList(p.filterBy);
+    const queries = [...by.map((k) => `value(${dS(k)})`), ...(s(p.where).trim() ? [dS(s(p.where).trim())] : [])];
+    const filter = queries.length
+      ? `
+${I}  filter: (row) => rowMatches(row, [${queries.join(', ')}], const [${splitList(p.searchIn).map((k) => dS(k)).join(', ')}]),`
+      : '';
+    const listen = by.length ? `\n${I}  listen: changes,` : '';
+    const color = /^#[0-9a-f]{6}$/i.test(s(p.color)) ? `\n${I}  color: Color(0xFF${s(p.color).slice(1)}),` : '';
+    return `DataTotal(
+${I}  load: ${load},
+${I}  label: ${dS(p.label)},
+${I}  field: ${dS(s(p.field).trim())},
+${I}  calc: ${dS(s(p.calc) || 'sum')},
+${I}  groupBy: ${dS(s(p.groupBy).trim())},
+${I}  prefix: ${dS(p.prefix)},
+${I}  suffix: ${dS(p.suffix)},
+${I}  size: ${n(p.size) || 28},${s(p.align) === 'right' ? `\n${I}  alignEnd: true,` : ''}${color}${listen}${filter}
+${I})`;
+  },
+  toReactNative: ({ props: p }, ctx) => {
+    const I = ' '.repeat(ctx.indent);
+    return `{/* Total: works out the real number in the Flutter export. */}
+${I}<View>
+${I}  <Text style={{ fontSize: 13, color: '#6A6A6A' }}>{${JSON.stringify(s(p.label))}}</Text>
+${I}  <Text style={{ fontSize: ${n(p.size) || 28}, fontWeight: '800' }}>{${JSON.stringify(`${s(p.prefix)}—${s(p.suffix)}`)}}</Text>
 ${I}</View>`;
   },
 };

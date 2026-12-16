@@ -45,6 +45,13 @@ The **Food delivery** template shows the whole flow: dishes from TheMealDB (free
 3. For category tabs, add **Chips** with *When tapped → Filter a list on this page*, *Filter name* `category` and *Show rows containing* `beauty` (leave empty for an "All" tab). Add `category` to the list's *Filter by* too: `search, category`. The tapped tab shows a ✓.
 The **Shop with tabs** template shows this on its Search page.
 
+### Totals (sum, count, average)
+The **Total** widget (Data section) shows one number worked out from a table or API: a **sum** (e.g. money spent), **how many rows**, an **average per row**, or an **average per group** (e.g. per month: the total divided by the number of different months).
+- *Number field*: the row field to add up, e.g. `amount`.
+- *Only rows containing*: a fixed filter, e.g. `Food` for a "Food" total.
+- *Filter by* / *Look in*: link it to dropdowns, search boxes or filter chips on the page, exactly like a Data list (e.g. `month, category`).
+The **Expense tracker** template uses it: pick a month and category to see what you spent, a breakdown by category and your monthly average. Run `supabase/expenses-demo.sql` once in Supabase (SQL Editor) to create the `expenses` table with sample data.
+
 ## 3. Prepare the backend
 
 ### Supabase

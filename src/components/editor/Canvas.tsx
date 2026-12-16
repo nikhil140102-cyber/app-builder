@@ -1,5 +1,7 @@
 'use client';
-import { useRef, type CSSProperties, type DragEvent } from 'react';
+import { useContext, useMemo, useRef, type CSSProperties, type DragEvent } from 'react';
+import { EditRowContext } from '@/core/editRow';
+import { pageSource } from '@/core/pageSource';
 import { canDrop, dropAt } from '@/core/actions';
 import { useDnd } from '@/core/dnd';
 import { getWidget } from '@/core/registry';
@@ -9,12 +11,24 @@ import { iconSvg } from '@/core/icons';
 import { currentPage, DEVICES, useEditor, type DeviceId } from '@/core/store';
 import type { Props, WidgetNode } from '@/core/types';
 import { useContextMenu } from './ContextMenu';
-import { fillPreview } from '@/widgets/data';
+import { fillPreview, useSampleRows } from '@/widgets/data';
 
 /** Copies props with {{field}} placeholders filled for one data-list row. */
 function fillProps(p: Props, item: Record<string, unknown> | null): Props {
   const out: Props = {};
   for (const [k, v] of Object.entries(p)) out[k] = typeof v === 'string' && v.includes('{{') ? fillPreview(v, item) : v;
+  return out;
+}
+
+/** Edit mode: fills only the {{fields}} the sample row has, so unknown names stay visible. */
+function fillKnown(p: Props, row: Record<string, unknown>): Props {
+  const out: Props = {};
+  for (const [k, v] of Object.entries(p)) {
+    out[k] =
+      typeof v === 'string' && v.includes('{{')
+        ? v.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, key: string) => (fillPreview(`{{${key}}}`, row) || (key.split('.')[0] in row ? '' : m)))
+        : v;
+  }
   return out;
 }
 
@@ -144,6 +158,7 @@ function NodeView({ node, inRow }: { node: WidgetNode; inRow: boolean }) {
   const selected = useEditor((s) => s.selectedId === node.id);
   const mode = useEditor((s) => s.mode);
   const pageItem = useEditor((s) => s.pageItem);
+  const editRow = useContext(EditRowContext);
   const dragging = useDnd((s) => s.item?.kind === 'move' && s.item.id === node.id);
   if (!def) return <div className="unknown" data-node-id={node.id}>Unknown widget “{node.type}”. Install the plugin that provides it.</div>;
   const Render = def.Render;
@@ -177,7 +192,7 @@ function NodeView({ node, inRow }: { node: WidgetNode; inRow: boolean }) {
     >
       <Render
         node={node}
-        props={mode === 'preview' ? fillProps(node.props, pageItem) : node.props}
+        props={mode === 'preview' ? fillProps(node.props, pageItem) : editRow ? fillKnown(node.props, editRow) : node.props}
         mode={mode}
         navigate={(id) => useEditor.getState().goTo(id)}
         runTap={runTap}
@@ -251,6 +266,9 @@ export function Canvas({ standalone = false }: { standalone?: boolean }) {
   const zoom = useEditor((s) => s.zoom);
   const toast = useEditor((s) => s.toast);
   const canGoBack = useEditor((s) => s.history.length > 0);
+  // Edit mode: pages opened from a Data list show that list's first row instead of {{field}}.
+  const src = useMemo(() => (doc && page && mode === 'edit' ? pageSource(doc, page.id) : null), [doc, page, mode]);
+  const pageSample = useSampleRows(src ? doc : null, src)?.[0] ?? null;
   if (!page || !doc) return null;
   const isStart = doc.pages[0].id === page.id;
   const size = DEVICES[device];
@@ -284,7 +302,9 @@ export function Canvas({ standalone = false }: { standalone?: boolean }) {
               <DropZone parentId="root" nodes={page.nodes} horizontal={false} style={{ minHeight: 160 }} />
             </div>
           ) : (
-            <DropZone parentId="root" nodes={page.nodes} horizontal={false} style={{ minHeight: '100%' }} />
+            <EditRowContext.Provider value={pageSample}>
+              <DropZone parentId="root" nodes={page.nodes} horizontal={false} style={{ minHeight: '100%' }} />
+            </EditRowContext.Provider>
           )}
         </div>
         <BottomBar pageId={page.id} />

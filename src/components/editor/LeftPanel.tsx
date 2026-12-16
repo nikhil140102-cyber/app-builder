@@ -81,9 +81,38 @@ function Palette() {
           </div>
         </div>
       ))}
+      {SOON.some((w) => !q || `${w.label} payment coming soon`.toLowerCase().includes(q.toLowerCase())) && (
+        <div>
+          <p className="palcat">Coming soon</p>
+          <div className="palette">
+            {SOON.map((w) => (
+              <button
+                key={w.label}
+                className="pal soon"
+                aria-disabled="true"
+                title={w.note}
+                onClick={() => useEditor.getState().showToast(`${w.label} is coming soon: ${w.note}`)}
+              >
+                <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: w.icon }} />
+                <span>{w.label}</span>
+                <em>Soon</em>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
+
+/** Widgets on the roadmap, shown greyed out so users know they are on the way. */
+const SOON = [
+  {
+    label: 'Payment',
+    icon: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/>',
+    note: 'take payments in your app with UPI, cards and Razorpay.',
+  },
+];
 
 function Pages() {
   const doc = useEditor((s) => s.doc);

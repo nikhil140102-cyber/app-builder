@@ -49,7 +49,7 @@ export function makeRenderer(doc: AppDoc, target: Target) {
   const tabIds = new Set(navPages(doc).map((it) => it.pageId));
   const sep = target === 'flutter' ? ',\n' : '\n';
 
-  function render(node: WidgetNode, indent: number, inRow: boolean, inList = false): string {
+  function render(node: WidgetNode, indent: number, inRow: boolean, inList = false, equal = false): string {
     const def = getWidget(node.type);
     if (!def) {
       return target === 'flutter'
@@ -75,11 +75,11 @@ export function makeRenderer(doc: AppDoc, target: Target) {
           ? `navigation.navigate('AppTabs', { screen: ${jsString(nm.screen)} })`
           : `navigation.navigate(${jsString(nm.screen)})`;
       },
-      renderChildren: ({ inRow: childInRow, extraIndent, inList: childInList }) => {
+      renderChildren: ({ inRow: childInRow, extraIndent, inList: childInList, equal: childEqual }) => {
         const kids = node.children ?? [];
         if (!kids.length) return '';
         const ci = indent + extraIndent;
-        return kids.map((c) => pad(ci) + render(c, ci, childInRow, childInList ?? inList)).join(sep) + (target === 'flutter' ? ',' : '');
+        return kids.map((c) => pad(ci) + render(c, ci, childInRow, childInList ?? inList, !!childEqual)).join(sep) + (target === 'flutter' ? ',' : '');
       },
     };
     let code = target === 'flutter' ? def.toFlutter(node, ctx) : def.toReactNative(node, ctx);
@@ -95,11 +95,13 @@ export function makeRenderer(doc: AppDoc, target: Target) {
       code = `<View style={{ ${style} }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
     }
 
-    if (inRow && def.rowFit) {
+    // In an "equal columns" row every child gets the same width, like table cells.
+    const fit = inRow ? (equal ? 'expanded' : def.rowFit) : undefined;
+    if (fit) {
       if (target === 'flutter') {
-        code = `${def.rowFit === 'expanded' ? 'Expanded' : 'Flexible'}(child: ${code})`;
+        code = `${fit === 'expanded' ? 'Expanded' : 'Flexible'}(child: ${code})`;
       } else {
-        const style = def.rowFit === 'expanded' ? 'flex: 1' : 'flexShrink: 1';
+        const style = fit === 'expanded' ? 'flex: 1' : 'flexShrink: 1';
         code = `<View style={{ ${style} }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
       }
     }

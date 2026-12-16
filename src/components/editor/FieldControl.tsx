@@ -69,6 +69,38 @@ interface Props {
   field: FieldDef;
   value: PropValue | undefined;
   onChange: (v: PropValue) => void;
+  /** Names offered as one-click choices (see FieldDef.suggest). */
+  suggestions?: string[];
+  /** Data fields that can be inserted into this text as {{field}}. */
+  insertable?: string[];
+}
+
+/** One-click name chips under a text field. */
+function Suggestions({ names, value, multi, onPick }: { names: string[]; value: string; multi?: boolean; onPick: (v: string) => void }) {
+  const chosen = value.split(',').map((x) => x.trim()).filter(Boolean);
+  return (
+    <div className="suggest" role="group" aria-label="Choose">
+      {names.map((k) => {
+        const on = multi ? chosen.includes(k) : value.trim() === k;
+        return (
+          <button
+            key={k}
+            type="button"
+            className={on ? 'on' : ''}
+            aria-pressed={on}
+            onClick={(e) => {
+              e.preventDefault();
+              if (!multi) return onPick(k);
+              onPick((on ? chosen.filter((x) => x !== k) : [...chosen, k]).join(', '));
+            }}
+          >
+            {on ? '✓ ' : ''}
+            {k}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function ColorInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -107,7 +139,7 @@ function ColorInput({ id, value, onChange }: { id: string; value: string; onChan
   );
 }
 
-export function FieldControl({ id, field, value, onChange }: Props) {
+export function FieldControl({ id, field, value, onChange, suggestions, insertable }: Props) {
   const pages = useEditor((s) => s.doc?.pages ?? []);
   const apis = useEditor((s) => s.doc?.apis ?? []);
   let control: React.ReactNode;
@@ -194,11 +226,31 @@ export function FieldControl({ id, field, value, onChange }: Props) {
     default:
       control = <input id={id} type="text" value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} />;
   }
+  const text = String(value ?? '');
   return (
-    <label className="field">
-      <span>{field.label}</span>
+    <div className="field">
+      <label htmlFor={id}>{field.label}</label>
       {control}
+      {!!suggestions?.length && <Suggestions names={suggestions} value={text} multi={field.multi} onPick={onChange} />}
+      {!!insertable?.length && (
+        <div className="suggest insert" role="group" aria-label="Insert a data field">
+          <small>Insert data:</small>
+          {insertable.map((k) => (
+            <button
+              key={k}
+              type="button"
+              title={`Add {{${k}}}`}
+              onClick={(e) => {
+                e.preventDefault();
+                onChange(`${text}${text && !text.endsWith(' ') ? ' ' : ''}{{${k}}}`);
+              }}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+      )}
       {field.help && <small>{field.help}</small>}
-    </label>
+    </div>
   );
 }

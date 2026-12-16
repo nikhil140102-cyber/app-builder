@@ -105,6 +105,10 @@ export interface FieldDef {
   showIf?: (props: Props) => boolean;
   /** Friendly labels for select options, same order as options. */
   optionLabels?: string[];
+  /** Offer clickable names under a text field: the page's "Save as" names, or the data rows' field names. */
+  suggest?: 'pageFields' | 'rowFields';
+  /** With suggest: the value is a comma-separated list (clicking toggles a name). */
+  multi?: boolean;
 }
 
 export interface RenderProps {
@@ -133,7 +137,7 @@ export interface CodegenContext {
   /** React Native statement that opens a page (handles bottom-tab pages), or null. */
   rnNavigate: (pageId: string) => string | null;
   /** Renders this node's children. Returns '' when there are none. */
-  renderChildren: (opts: { inRow: boolean; extraIndent: number; inList?: boolean }) => string;
+  renderChildren: (opts: { inRow: boolean; extraIndent: number; inList?: boolean; equal?: boolean }) => string;
   /** True inside a Data list template, where {{field}} placeholders are filled per item. */
   inList: boolean;
   /** Dart expression for a piece of text, filling {{field}} and {{user.email}} placeholders. */
