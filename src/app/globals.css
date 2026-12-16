@@ -562,3 +562,13 @@ details.sect[open] > :not(summary) { animation: ab-fade-up var(--t-med) var(--ea
 .panelhead .lbl { margin-bottom: 2px; }
 .backend-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .backend-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* ---------- Advanced tab: margin / padding with link lock ---------- */
+.spacing { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 6px; align-items: start; }
+.spacing .side-in { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.spacing .side-in input { width: 100%; text-align: center; border: 1px solid var(--line); border-radius: 8px; padding: 7px 4px; background: var(--panel-2); }
+.spacing .side-in small { font-size: 11.5px; color: var(--muted); }
+.spacing .link { width: 34px; height: 34px; border: 1px solid var(--line); background: var(--panel); font-size: 15px; }
+.spacing .link.on { border-color: var(--accent); background: var(--accent-soft); }
+.deco { display: block; min-width: 0; }
+.colorrow .btn.small { flex: none; }

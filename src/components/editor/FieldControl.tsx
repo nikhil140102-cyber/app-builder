@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { ICON_NAMES, ICONS, iconSvg } from '@/core/icons';
+import { sides, sidesText, type Sides } from '@/core/boxStyle';
 import { useEditor } from '@/core/store';
 import { walkNodes } from '@/core/tree';
 import type { AppDoc, FieldDef, PropValue } from '@/core/types';
@@ -103,7 +104,43 @@ function Suggestions({ names, value, multi, onPick }: { names: string[]; value: 
   );
 }
 
-function ColorInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+/** Four sides (top, right, bottom, left) with a 🔗 lock that keeps them equal, like WordPress / Elementor. */
+function SpacingInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const vals = sides(value);
+  const [linked, setLinked] = useState(() => vals.every((x) => x === vals[0]));
+  const names = ['Top', 'Right', 'Bottom', 'Left'];
+  const set = (i: number, raw: string) => {
+    const v = Math.max(0, Math.min(200, Number(raw) || 0));
+    const next: Sides = linked ? [v, v, v, v] : (vals.map((x, j) => (j === i ? v : x)) as Sides);
+    onChange(next.every((x) => x === 0) ? '' : sidesText(next));
+  };
+  return (
+    <div className="spacing">
+      {vals.map((v, i) => (
+        <label key={names[i]} className="side-in">
+          <input id={i === 0 ? id : `${id}-${i}`} type="number" min={0} max={200} value={v} onChange={(e) => set(i, e.target.value)} aria-label={names[i]} />
+          <small>{names[i]}</small>
+        </label>
+      ))}
+      <button
+        type="button"
+        className={`ico link${linked ? ' on' : ''}`}
+        aria-pressed={linked}
+        title={linked ? 'Linked: all sides change together. Click to set each side.' : 'Click to set all sides together'}
+        onClick={(e) => {
+          e.preventDefault();
+          const nl = !linked;
+          setLinked(nl);
+          if (nl && !vals.every((x) => x === vals[0])) onChange(vals[0] ? sidesText([vals[0], vals[0], vals[0], vals[0]]) : '');
+        }}
+      >
+        {linked ? '🔗' : '⛓︎'}
+      </button>
+    </div>
+  );
+}
+
+function ColorInput({ id, value, onChange, clearable }: { id: string; value: string; onChange: (v: string) => void; clearable?: boolean }) {
   const [draft, setDraft] = useState(value);
   const swatches = useProjectColours();
   useEffect(() => setDraft(value), [value]);
@@ -127,6 +164,7 @@ function ColorInput({ id, value, onChange }: { id: string; value: string; onChan
       <input
         id={id}
         type="text"
+        placeholder={clearable ? 'None' : undefined}
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value);
@@ -134,6 +172,11 @@ function ColorInput({ id, value, onChange }: { id: string; value: string; onChan
         }}
         onBlur={() => setDraft(value)}
       />
+      {clearable && value && (
+        <button type="button" className="btn small" title="No colour" onClick={() => onChange('')}>
+          None
+        </button>
+      )}
     </div>
     </>
   );
@@ -168,7 +211,7 @@ export function FieldControl({ id, field, value, onChange, suggestions, insertab
       return (
         <div className="field">
           <span>{field.label}</span>
-          <ColorInput id={id} value={String(value ?? '#000000')} onChange={onChange} />
+          <ColorInput id={id} value={String(value ?? (field.clearable ? '' : '#000000'))} onChange={onChange} clearable={field.clearable} />
         </div>
       );
     case 'select':
@@ -206,6 +249,14 @@ export function FieldControl({ id, field, value, onChange, suggestions, insertab
         </select>
       );
       break;
+    case 'spacing':
+      return (
+        <div className="field">
+          <label htmlFor={id}>{field.label}</label>
+          <SpacingInput id={id} value={String(value ?? '')} onChange={onChange} />
+          {field.help && <small>{field.help}</small>}
+        </div>
+      );
     case 'icon':
       return (
         <div className="field">

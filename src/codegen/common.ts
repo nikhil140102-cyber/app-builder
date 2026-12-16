@@ -1,3 +1,4 @@
+import { flutterDeco, flutterMargin, rnBoxStyle } from '@/core/boxStyle';
 import { getWidget } from '@/core/registry';
 import type { AppDoc, CodegenContext, WidgetNode } from '@/core/types';
 import { dartString, jsString, n, pad, pascal, s as str, slug, snake, uniqueNames } from './helpers';
@@ -84,15 +85,16 @@ export function makeRenderer(doc: AppDoc, target: Target) {
     };
     let code = target === 'flutter' ? def.toFlutter(node, ctx) : def.toReactNative(node, ctx);
 
-    // Universal layout settings available on every widget.
-    const space = n(node.props._pad);
+    // Advanced settings every widget has: padding / background / border / shadow, position, margin.
     const align = inRow ? '' : str(node.props._align);
     if (target === 'flutter') {
+      code = flutterDeco(node.props, code);
       if (FLUTTER_ALIGN[align]) code = `Align(alignment: ${FLUTTER_ALIGN[align]}, child: ${code})`;
-      if (space > 0) code = `Padding(padding: const EdgeInsets.all(${space}), child: ${code})`;
-    } else if (space > 0 || RN_ALIGN[align]) {
-      const style = [space > 0 ? `padding: ${space}` : '', RN_ALIGN[align] ? `alignItems: '${RN_ALIGN[align]}'` : ''].filter(Boolean).join(', ');
-      code = `<View style={{ ${style} }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
+      code = flutterMargin(node.props, code);
+    } else {
+      const box = rnBoxStyle(node.props);
+      if (box) code = `<View style={{ ${box} }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
+      if (RN_ALIGN[align]) code = `<View style={{ alignItems: '${RN_ALIGN[align]}' }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
     }
 
     // In an "equal columns" row every child gets the same width, like table cells.

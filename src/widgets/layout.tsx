@@ -89,3 +89,47 @@ ${ctx.renderChildren({ inRow: true, extraIndent: 2, equal: p.equal === true })}
 ${I}</View>`;
   },
 };
+
+const BOX_ALIGN: Record<string, { css: string; dart: string; rn: string }> = {
+  stretch: { css: 'stretch', dart: 'stretch', rn: 'stretch' },
+  start: { css: 'flex-start', dart: 'start', rn: 'flex-start' },
+  center: { css: 'center', dart: 'center', rn: 'center' },
+  end: { css: 'flex-end', dart: 'end', rn: 'flex-end' },
+};
+
+/**
+ * Box: a plain container to group anything, styled with the Advanced tab
+ * (padding, background, border, corner radius, shadow), like Elementor's Container.
+ */
+export const box: WidgetDefinition = {
+  type: 'box',
+  label: 'Box',
+  category: 'Layout',
+  icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke-dasharray="3 2.4"/><rect x="7.5" y="7.5" width="9" height="9" rx="1.5"/>',
+  container: 'vertical',
+  rowFit: 'expanded',
+  defaultProps: { gap: 10, items: 'stretch', _p: '16 16 16 16', _bg: '#F4F5F9', _br: 14 },
+  fields: [
+    { key: 'gap', label: 'Gap between items', kind: 'number', min: 0, max: 64, group: 'Style' },
+    { key: 'items', label: 'Item width', kind: 'select', options: ['stretch', 'start', 'center', 'end'], optionLabels: ['Full width', 'Left', 'Centre', 'Right'], group: 'Style' },
+  ],
+  Render: ({ props: p, renderChildren }) =>
+    renderChildren?.({ gap: n(p.gap), alignItems: BOX_ALIGN[s(p.items)]?.css ?? 'stretch' }),
+  toFlutter: ({ props: p }, ctx) => {
+    const I = ' '.repeat(ctx.indent);
+    return `Column(
+${I}  mainAxisSize: MainAxisSize.min,
+${I}  crossAxisAlignment: CrossAxisAlignment.${BOX_ALIGN[s(p.items)]?.dart ?? 'stretch'},
+${I}  spacing: ${n(p.gap)},
+${I}  children: [
+${ctx.renderChildren({ inRow: false, extraIndent: 4 })}
+${I}  ],
+${I})`;
+  },
+  toReactNative: ({ props: p }, ctx) => {
+    const I = ' '.repeat(ctx.indent);
+    return `<View style={{ gap: ${n(p.gap)}, alignItems: '${BOX_ALIGN[s(p.items)]?.rn ?? 'stretch'}' }}>
+${ctx.renderChildren({ inRow: false, extraIndent: 2 })}
+${I}</View>`;
+  },
+};

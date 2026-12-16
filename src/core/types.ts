@@ -101,10 +101,10 @@ export interface ProjectSummary {
 
 /* ---------- Widget definitions (the extension point) ---------- */
 
-export type FieldKind = 'text' | 'textarea' | 'number' | 'color' | 'select' | 'boolean' | 'page' | 'icon' | 'api';
+export type FieldKind = 'text' | 'textarea' | 'number' | 'color' | 'select' | 'boolean' | 'page' | 'icon' | 'api' | 'spacing';
 
 /** Inspector sections. Fields without a group go in "Content". */
-export type FieldGroup = 'Content' | 'Search & filter' | 'Style' | 'Action' | 'Layout';
+export type FieldGroup = 'Content' | 'Search & filter' | 'Style' | 'Action' | 'Layout' | 'Background & border';
 
 export interface FieldDef {
   key: string;
@@ -123,6 +123,8 @@ export interface FieldDef {
   suggest?: 'pageFields' | 'rowFields';
   /** With suggest: the value is a comma-separated list (clicking toggles a name). */
   multi?: boolean;
+  /** Colour fields: can be set back to "none". */
+  clearable?: boolean;
 }
 
 export interface RenderProps {

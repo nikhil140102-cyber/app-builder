@@ -1,5 +1,6 @@
 'use client';
 import { useContext, useEffect, useMemo, useRef, type CSSProperties, type DragEvent } from 'react';
+import { decoCss, marginCss } from '@/core/boxStyle';
 import { EditRowContext } from '@/core/editRow';
 import { pageSource } from '@/core/pageSource';
 import { canDrop, dropAt } from '@/core/actions';
@@ -40,6 +41,7 @@ function TemplateNode({ node, item, inRow }: { node: WidgetNode; item: Record<st
   const props = fillProps(node.props, item);
   return (
     <div className={`w${inRow && def.rowFit === 'expanded' ? ' grow' : ''}`} style={layoutStyle(props, inRow)}>
+      <Deco p={props}>
       <Render
         node={node}
         props={props}
@@ -65,6 +67,7 @@ function TemplateNode({ node, item, inRow }: { node: WidgetNode; item: Record<st
           </div>
         )}
       />
+      </Deco>
     </div>
   );
 }
@@ -144,13 +147,19 @@ function DropZone({ parentId, nodes, horizontal, style }: { parentId: string; no
 }
 
 function layoutStyle(p: Props, inRow: boolean): React.CSSProperties | undefined {
-  const pad = num(p._pad);
+  const margin = marginCss(p);
   const align = inRow ? '' : str(p._align);
-  if (!pad && !ALIGN_CSS[align]) return undefined;
+  if (!margin && !ALIGN_CSS[align]) return undefined;
   return {
-    padding: pad || undefined,
+    ...margin,
     ...(ALIGN_CSS[align] ? { display: 'flex', flexDirection: 'column', alignItems: ALIGN_CSS[align] } : {}),
   };
+}
+
+/** Padding, background, border, radius and shadow from the Advanced tab, around the widget itself. */
+function Deco({ p, children }: { p: Props; children: React.ReactNode }) {
+  const css = decoCss(p);
+  return css ? <div className="deco" style={css}>{children}</div> : <>{children}</>;
 }
 
 function NodeView({ node, inRow }: { node: WidgetNode; inRow: boolean }) {
@@ -190,6 +199,7 @@ function NodeView({ node, inRow }: { node: WidgetNode; inRow: boolean }) {
       }}
       style={layoutStyle(node.props, inRow)}
     >
+      <Deco p={node.props}>
       <Render
         node={node}
         props={mode === 'preview' ? fillProps(node.props, pageItem) : editRow ? fillKnown(node.props, editRow) : node.props}
@@ -209,6 +219,7 @@ function NodeView({ node, inRow }: { node: WidgetNode; inRow: boolean }) {
             : undefined
         }
       />
+      </Deco>
     </div>
   );
 }

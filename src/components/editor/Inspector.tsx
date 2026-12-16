@@ -37,7 +37,7 @@ type TabId = 'content' | 'style' | 'advanced';
 const TABS: { id: TabId; label: string; icon: string; groups: FieldGroup[] }[] = [
   { id: 'content', label: 'Content', groups: ['Content', 'Search & filter', 'Action'], icon: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>' },
   { id: 'style', label: 'Style', groups: ['Style'], icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>' },
-  { id: 'advanced', label: 'Advanced', groups: ['Layout'], icon: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>' },
+  { id: 'advanced', label: 'Advanced', groups: ['Layout', 'Background & border'], icon: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>' },
 ];
 
 /** Collapsible inspector section; remembers open/closed per section name. */
@@ -190,7 +190,7 @@ function WidgetSettings({ id }: { id: string }) {
           if (!fields.length) return null;
           const controls = fields.map((f) => (
             <FieldControl
-              key={f.key}
+              key={`${id}-${f.key}`}
               id={`p-${f.key}`}
               field={f}
               value={props[f.key]}
@@ -202,7 +202,7 @@ function WidgetSettings({ id }: { id: string }) {
           // One group in a tab: no extra heading. Several (Content, Search & filter, When tapped): small headings.
           const groupsInTab = (TABS.find((tb) => tb.id === tab) ?? TABS[0]).groups.filter((x) => visible.some((f) => (f.group ?? 'Content') === x));
           return groupsInTab.length > 1 ? (
-            <Section key={g} title={g === 'Action' ? 'When tapped' : g}>
+            <Section key={g} title={g === 'Action' ? 'When tapped' : g === 'Layout' ? 'Spacing & position' : g}>
               {controls}
             </Section>
           ) : (
