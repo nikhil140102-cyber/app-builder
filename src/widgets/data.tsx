@@ -180,7 +180,7 @@ export const dataList: WidgetDefinition = {
         </div>
       );
     }
-    if (!rows) return <div className="x-datalist-note">Loading…</div>;
+    if (!rows) return <div className="x-datalist-note loading" aria-busy="true">Loading…</div>;
     const by = splitList(p.filterBy);
     const shown = rows === SAMPLE || !by.length ? rows : rows.filter((r) => rowMatches(r, by.map((k) => formValues[k] ?? ''), splitList(p.searchIn)));
     return (
