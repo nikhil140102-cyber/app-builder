@@ -80,7 +80,7 @@ export default function HelpPage() {
           <li>Drag widgets from the left onto the phone, or click a widget to add it below the one you selected.</li>
           <li>Click anything on the phone to edit its text, colours and size in the right panel.</li>
           <li>Add pages under <b>Pages</b>. Select a button and set <b>Action → When tapped → Go to a page</b> to link them. Buttons can also go back, open a website, call, open WhatsApp or show a message.</li>
-          <li>For a bottom tab bar, open <b>App → Bottom navigation</b> on the right and tick 3–5 pages.</li>
+          <li>For a bottom tab bar, click <b>Backend</b> at the top → <b>Bottom navigation</b> and tick 3–5 pages.</li>
           <li>Right-click any widget to copy, duplicate, move or put it inside a Card or Row. Ctrl+C / Ctrl+V work between pages.</li>
           <li>Click <b>Preview</b> and tap through the app. Press <b>Esc</b> to go back to editing.</li>
           <li>In the right panel under <b>App</b>, set the app name, brand colour and <b>App ID prefix</b> (for example <code>com.yourcompany</code>).</li>
@@ -91,11 +91,11 @@ export default function HelpPage() {
       <section id="data">
         <h2>Sign-in, databases and APIs in your app</h2>
         <ol>
-          <li>Right panel → <b>App → Backend</b>: choose <b>Supabase</b> (Project URL + publishable key) or <b>Firebase</b> (project ID), and the <b>Login page</b>.</li>
+          <li>Click <b>Backend</b> at the top → <b>Backend</b>: choose <b>Supabase</b> (Project URL + publishable key) or <b>Firebase</b> (project ID), and the <b>Login page</b>.</li>
           <li><b>Sign-in screen:</b> Text fields saved as <code>email</code> and <code>password</code> (Action → Save as) and a Button → <i>When tapped → Sign in</i>.</li>
           <li><b>Members-only page:</b> select the page → tick <i>Members only</i>.</li>
           <li><b>List from a database:</b> add a <b>Data list</b>, set the table name, drop a Card inside and write <code>{'{{name}}'}</code>-style placeholders in its texts.</li>
-          <li><b>List from an API:</b> App → APIs → + Add API → <i>Test this API</i> shows the field names to use.</li>
+          <li><b>List from an API:</b> Backend button → APIs → + Add API → <i>Test this API</i> shows the field names to use.</li>
           <li><b>Form that saves:</b> fields with <i>Save as</i> names and a Button → <i>Save the form</i> → table name or API.</li>
         </ol>
         <p>Start quickly with the <b>Login + database</b> template. These features export to Flutter. Full guide: <code>docs/BACKENDS.md</code>.</p>

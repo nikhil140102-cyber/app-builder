@@ -312,7 +312,7 @@ function noBackend() {
   return `import 'package:flutter/material.dart';
 
 /// No backend is connected. Choose Supabase or Firebase in the builder
-/// (App → Backend) to make sign-in and saving work.
+/// (Backend button → Backend) to make sign-in and saving work.
 class Backend {
   static Future<void> init() async {}
 
@@ -320,7 +320,7 @@ class Backend {
 
   static String? get userEmail => null;
 
-  static Never _missing() => throw Exception('No backend connected. Choose Supabase or Firebase under App → Backend in the builder.');
+  static Never _missing() => throw Exception('No backend connected. Choose Supabase or Firebase under the Backend button → Backend in the builder.');
 
   static Future<void> signIn(String email, String password) async => _missing();
 
@@ -346,7 +346,7 @@ const API = `import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Calls REST APIs set up in the builder (App → APIs).
+/// Calls REST APIs set up in the builder (Backend button → APIs).
 class Api {
   /// GETs [url] and returns the list found at [listPath] (e.g. "data.items").
   static Future<List<Map<String, dynamic>>> getList(String url, String listPath, {int limit = 50}) async {

@@ -38,7 +38,7 @@ export function flutterGuide(doc: AppDoc, pkg: string, org: string, createCmd: s
 This guide takes you from this folder to the app running on a phone.
 Commands are for **Windows PowerShell** unless marked otherwise.
 
-App id: \`${org}.${pkg}\` (change the prefix in ${brand.name} under App → App ID prefix, before the first setup).
+App id: \`${org}.${pkg}\` (change the prefix in ${brand.name} under the Backend button → App details → App ID prefix, before the first setup).
 
 ---
 
@@ -304,7 +304,7 @@ export function backendGuide(doc: AppDoc, packages: string[], firebaseId: string
   if (b.provider === 'supabase') {
     parts.push(`### Supabase
 
-The app connects to \`${b.supabaseUrl || '(set the URL in the builder: App → Backend)'}\` with its publishable key.
+The app connects to \`${b.supabaseUrl || '(set the URL in the builder: Backend button → Backend)'}\` with its publishable key.
 
 - **Sign-in:** Supabase → Authentication → Sign In / Providers → Email must be on. With "Confirm email" on, new users must open the email before they can sign in.
 - **Tables:** every table a Data list reads or a form saves to must exist, with row level security policies. Example for a \`products\` table anyone can read and signed-in users can add to:
@@ -335,7 +335,7 @@ npm install -g firebase-tools
 firebase login
 \`\`\`
 
-Then \`run_windows.bat\` runs \`flutterfire configure\` for project \`${firebaseId || '(set the project ID in the builder: App → Backend)'}\`, which creates \`lib/firebase_options.dart\`. By hand:
+Then \`run_windows.bat\` runs \`flutterfire configure\` for project \`${firebaseId || '(set the project ID in the builder: Backend button → Backend)'}\`, which creates \`lib/firebase_options.dart\`. By hand:
 
 \`\`\`powershell
 dart pub global activate flutterfire_cli

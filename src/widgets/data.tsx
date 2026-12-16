@@ -116,8 +116,8 @@ export const dataList: WidgetDefinition = {
   defaultProps: { source: 'table', table: 'products', api: '', limit: 20, empty: 'Nothing here yet.', filterBy: '', searchIn: '' },
   fields: [
     { key: 'source', label: 'Get rows from', kind: 'select', options: ['table', 'api'], optionLabels: ['A database table / collection', 'An API'] },
-    { key: 'table', label: 'Table / collection name', kind: 'text', showIf: (p) => s(p.source) !== 'api', help: 'Set the database under App → Backend.' },
-    { key: 'api', label: 'API', kind: 'api', showIf: (p) => s(p.source) === 'api', help: 'Add APIs under App → APIs.' },
+    { key: 'table', label: 'Table / collection name', kind: 'text', showIf: (p) => s(p.source) !== 'api', help: 'Set the database under the Backend button → Backend.' },
+    { key: 'api', label: 'API', kind: 'api', showIf: (p) => s(p.source) === 'api', help: 'Add APIs under the Backend button → APIs.' },
     { key: 'limit', label: 'Show at most', kind: 'number', min: 1, max: 200 },
     { key: 'empty', label: 'Text when there are no rows', kind: 'text' },
     {
@@ -343,7 +343,7 @@ export const dataTotal: WidgetDefinition = {
       setNote('');
       loadPreviewRows(doc, p, 1000).then(
         (r) => alive && setRows(r),
-        (e: Error) => alive && (setRows([]), setNote(e.message === 'sample' ? 'Real total appears once the backend is set (App → Backend).' : e.message)),
+        (e: Error) => alive && (setRows([]), setNote(e.message === 'sample' ? 'Real total appears once the backend is set (Backend button → Backend).' : e.message)),
       );
       return () => {
         alive = false;

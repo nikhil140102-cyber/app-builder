@@ -88,7 +88,7 @@ function PageSettings() {
         )}
         <FieldControl
           id="pg-login"
-          field={{ key: 'requiresLogin', label: 'Members only (users must sign in)', kind: 'boolean', help: 'Signed-out users see the login page chosen under App → Backend.' }}
+          field={{ key: 'requiresLogin', label: 'Members only (users must sign in)', kind: 'boolean', help: 'Signed-out users see the login page chosen under the Backend button → Backend.' }}
           value={page.requiresLogin}
           onChange={(v) => updatePage({ requiresLogin: v === true })}
         />

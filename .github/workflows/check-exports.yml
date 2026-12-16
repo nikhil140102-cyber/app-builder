@@ -1,0 +1,126 @@
+# Checks App Builder on every push:
+#   1. the builder type-checks and builds,
+#   2. test apps (every template + a "kitchen sink" app using every widget) are exported,
+#   3. each Flutter export is analysed and compiled with real Flutter,
+#   4. each React Native export is bundled with Expo.
+# A red cross on GitHub means a generated app would not compile. The Summary page says which one.
+name: Check exported apps
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-exports-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  builder:
+    name: Builder builds and exports test apps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Build the builder
+        run: npx next build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Export test apps
+        run: npx --yes tsx@4.19.2 scripts/export-test-apps.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-exports
+          path: test-exports
+          retention-days: 7
+
+  flutter:
+    name: Flutter · ${{ matrix.app }}
+    needs: builder
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [kitchen_sink, food, expenses, cafe, shop_tabs, members, otp, login, blank]
+    defaults:
+      run:
+        # Explicit bash turns on pipefail, so "| tee" keeps a failing exit code.
+        shell: bash
+        working-directory: flutter/${{ matrix.app }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-exports
+          path: .
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create the Android folder
+        run: flutter create --project-name "$(awk '/^name:/{print $2; exit}' pubspec.yaml)" --org com.example --platforms android .
+      - name: Download packages
+        run: flutter pub get
+      - name: Prepare Android settings
+        run: dart tool/prepare_android.dart
+      - name: Analyse (errors fail the check)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
+      - name: Automatic tests in the exported app
+        run: flutter test 2>&1 | tee test.txt
+      - name: Compile for Android
+        if: matrix.app == 'kitchen_sink' || matrix.app == 'food'
+        run: flutter build apk --debug 2>&1 | tee build.txt
+      - name: Show the problem on the Summary page
+        if: failure()
+        run: |
+          {
+            echo "## Flutter export failed: ${{ matrix.app }}"
+            echo '```'
+            cat analyze.txt test.txt build.txt 2>/dev/null | grep -iE 'error|failed|exception|lib/.*dart:' | head -n 60 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  react-native:
+    name: React Native · ${{ matrix.app }}
+    needs: builder
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [kitchen_sink, food, expenses, cafe, shop_tabs, members, otp, login, blank]
+    defaults:
+      run:
+        # Explicit bash turns on pipefail, so "| tee" keeps a failing exit code.
+        shell: bash
+        working-directory: react-native/${{ matrix.app }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-exports
+          path: .
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install packages
+        run: npm run setup
+      - name: Bundle for Android
+        run: npx expo export --platform android --output-dir dist 2>&1 | tee bundle.txt
+      - name: Show the problem on the Summary page
+        if: failure()
+        run: |
+          {
+            echo "## React Native export failed: ${{ matrix.app }}"
+            echo '```'
+            tail -n 60 bundle.txt 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

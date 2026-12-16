@@ -275,7 +275,7 @@ export function FieldControl({ id, field, value, onChange, suggestions, insertab
     case 'api':
       control = (
         <select id={id} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>
-          <option value="">{apis.length ? 'Choose an API' : 'No APIs yet — add one under App → APIs'}</option>
+          <option value="">{apis.length ? 'Choose an API' : 'No APIs yet — add one under the Backend button → APIs'}</option>
           {apis.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}

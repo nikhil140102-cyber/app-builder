@@ -243,7 +243,10 @@ import 'package:flutter/material.dart';
 ${fontMethod ? "import 'package:google_fonts/google_fonts.dart';\n" : ''}
 import 'backend/backend.dart';
 ${imports}
-
+${fontMethod ? `
+/// Uses the theme's Google font. The automatic tests turn this off, because they run offline.
+bool useGoogleFonts = true;
+` : ''}
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Backend.init();
@@ -262,7 +265,7 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
         colorSchemeSeed: ${dartColor(doc.theme.primary)},
         scaffoldBackgroundColor: ${dartColor(doc.theme.background)},${fontMethod ? `
-        textTheme: GoogleFonts.${fontMethod}(),` : ''}
+        textTheme: useGoogleFonts ? GoogleFonts.${fontMethod}() : null,` : ''}
       ),
       initialRoute: '/',
       routes: {
@@ -462,7 +465,7 @@ ${renderList(page.nodes, 14)}
   for (const p of doc.pages) {
     const walk = (nodes: WidgetNode[]) =>
       nodes.forEach((n) => {
-        const label = String(n.props.label ?? '').trim();
+        const label = hasBinding(n.props.label) ? '' : String(n.props.label ?? '').trim();
         const target = n.type === 'button' && label && tapKind(n.props) === 'page' ? names.get(String(n.props.action)) : undefined;
         const message = String(n.props.message ?? '').trim();
         if (n.type === 'button' && label && tapKind(n.props) === 'message' && message && !guarded.has(p.id)) {
@@ -498,7 +501,8 @@ ${renderList(page.nodes, 14)}
     expect(find.byType(${target.className}), findsOneWidget);
   });`);
         }
-        if (n.children) walk(n.children);
+        // Widgets inside a Data list only appear when it has rows, and tests run without data.
+        if (n.children && n.type !== 'datalist') walk(n.children);
       });
     walk(p.nodes);
   }
@@ -540,7 +544,10 @@ Future<void> openOnPhone(WidgetTester tester, Widget app) async {
   await tester.pumpAndSettle();
 }
 
-void main() {
+void main() {${fontMethod ? `
+  // Tests run offline, so the Google font is not downloaded.
+  setUpAll(() => useGoogleFonts = false);
+` : ''}
   testWidgets('App starts', (tester) async {
     await openOnPhone(tester, const MyApp());
     expect(find.byType(MaterialApp), findsOneWidget);

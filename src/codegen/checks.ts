@@ -130,15 +130,15 @@ export function checkProject(doc: AppDoc): Check[] {
     }
   }
   if (needsBackend && b.provider === 'none')
-    out.push({ level: 'error', message: 'This app uses sign-in or a database, but no backend is chosen. Right panel → App → Backend → choose Supabase or Firebase.' });
+    out.push({ level: 'error', message: 'This app uses sign-in or a database, but no backend is chosen. Click the Backend button → Backend → choose Supabase or Firebase.' });
   if (b.provider === 'supabase' && (!/^https:\/\/.+/.test(b.supabaseUrl) || b.supabaseKey.trim().length < 20))
-    out.push({ level: 'error', message: 'Supabase is chosen but the Project URL or publishable key is missing (App → Backend).' });
+    out.push({ level: 'error', message: 'Supabase is chosen but the Project URL or publishable key is missing (Backend button → Backend).' });
   if (b.provider === 'supabase' && /secret|service_role/i.test(b.supabaseKey))
     out.push({ level: 'error', message: 'That looks like a SECRET Supabase key. Use the publishable key — the secret key must never be put inside an app.' });
   if (b.provider === 'firebase' && !b.firebaseProjectId.trim())
-    out.push({ level: 'error', message: 'Firebase is chosen but the Firebase project ID is missing (App → Backend).' });
+    out.push({ level: 'error', message: 'Firebase is chosen but the Firebase project ID is missing (Backend button → Backend).' });
   if (doc.pages.some((p) => p.requiresLogin) && !doc.pages.some((p) => p.id === b.loginPageId && !p.requiresLogin))
-    out.push({ level: 'warning', message: 'Some pages are members-only, but no login page is chosen (App → Backend → Login page). Signed-out users will see a plain "Please sign in" screen.' });
+    out.push({ level: 'warning', message: 'Some pages are members-only, but no login page is chosen (Backend button → Backend → Login page). Signed-out users will see a plain "Please sign in" screen.' });
   if (doc.pages[0]?.requiresLogin)
     out.push({ level: 'tip', message: `The start page "${doc.pages[0].name}" is members-only, so new users first see the login page. That is usually what you want.` });
   if (usesData) out.push({ level: 'tip', message: 'Sign-in, Data lists and saving forms work in the Flutter export. The React Native export shows the screens without them for now.' });
