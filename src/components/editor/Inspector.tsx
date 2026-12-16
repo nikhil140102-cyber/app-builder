@@ -22,6 +22,7 @@ import {
   updatePage,
 } from '@/core/actions';
 import { LAYOUT_FIELDS } from '@/core/layoutFields';
+import { linkFieldsFor } from '@/codegen/actions';
 import { FONTS } from '@/core/schema';
 import { getWidget } from '@/core/registry';
 import { currentPage, useEditor } from '@/core/store';
@@ -166,7 +167,7 @@ function WidgetSettings({ id }: { id: string }) {
   const def = getWidget(hit.node.type);
   if (!def) return <p className="note">This widget type is not installed.</p>;
   const props = hit.node.props;
-  const all: FieldDef[] = [...def.fields, ...LAYOUT_FIELDS];
+  const all: FieldDef[] = [...def.fields, ...linkFieldsFor(def.type), ...LAYOUT_FIELDS];
   const visible = all.filter((f) => !f.showIf || f.showIf(props));
   return (
     <div className="props">

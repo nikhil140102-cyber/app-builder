@@ -187,17 +187,69 @@ ${I}</${tag}>`;
   },
 };
 
+const LINE_STYLES = ['solid', 'dashed', 'dotted', 'double', 'zigzag'];
+
+/** CSS for one side of the divider line in the editor preview. */
+function lineCss(style: string, color: string, w: number): CSSProperties {
+  if (style === 'zigzag') {
+    const h = Math.max(6, w * 4);
+    const svg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${h * 2}" height="${h}"><path d="M0 ${h - w / 2} L${h} ${w / 2} L${h * 2} ${h - w / 2}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round"/></svg>`);
+    return { height: h, background: `url("data:image/svg+xml,${svg}") repeat-x left center` };
+  }
+  return { borderTop: `${style === 'double' ? Math.max(3, w * 3) : w}px ${style} ${color}`, height: 0 };
+}
+
 export const divider: WidgetDefinition = {
   type: 'divider',
   label: 'Divider',
   category: 'Basic',
-  icon: '<path d="M3 12h18"/>',
+  icon: '<path d="M3 12h6M15 12h6"/><path d="M10.5 12h3" stroke-dasharray="1 2"/>',
   rowFit: 'expanded',
-  defaultProps: { color: '#E2E2E2' },
-  fields: [{ key: 'color', label: 'Color', kind: 'color' }],
-  Render: ({ props: p }) => <div style={{ height: 1, background: hex(p.color) }} />,
-  toFlutter: ({ props: p }) => `Divider(color: ${dC(p.color)})`,
-  toReactNative: ({ props: p }) => `<View style={{ height: 1, backgroundColor: '${hex(p.color)}' }} />`,
+  defaultProps: { color: '#E2E2E2', lineStyle: 'solid', weight: 1, label: '', labelColor: '#7A7A7A', labelAlign: 'center' },
+  fields: [
+    { key: 'label', label: 'Text in the line (optional)', kind: 'text', help: 'e.g. OR, More dishes, ★' },
+    { key: 'lineStyle', label: 'Line style', kind: 'select', options: LINE_STYLES, optionLabels: ['Solid', 'Dashed', 'Dotted', 'Double', 'Zigzag'], group: 'Style' },
+    { key: 'weight', label: 'Thickness', kind: 'number', min: 1, max: 8, group: 'Style' },
+    { key: 'color', label: 'Line colour', kind: 'color', group: 'Style' },
+    { key: 'labelColor', label: 'Text colour', kind: 'color', group: 'Style', showIf: (p) => !!s(p.label).trim() },
+    { key: 'labelAlign', label: 'Text position', kind: 'select', options: ['start', 'center', 'end'], optionLabels: ['Left', 'Centre', 'Right'], group: 'Style', showIf: (p) => !!s(p.label).trim() },
+  ],
+  Render: ({ props: p }) => {
+    const line = lineCss(s(p.lineStyle) || 'solid', hex(p.color), Math.max(1, n(p.weight) || 1));
+    const label = s(p.label).trim();
+    if (!label) return <div className="x-divider" style={line} />;
+    const pos = s(p.labelAlign) || 'center';
+    return (
+      <div className="x-divider has-label">
+        <div style={{ ...line, flex: pos === 'start' ? '0 0 16px' : 1 }} />
+        <span style={{ color: hex(p.labelColor) }}>{label}</span>
+        <div style={{ ...line, flex: pos === 'end' ? '0 0 16px' : 1 }} />
+      </div>
+    );
+  },
+  toFlutter: ({ props: p }, ctx) => {
+    const style = s(p.lineStyle) || 'solid';
+    const w = Math.max(1, n(p.weight) || 1);
+    const label = s(p.label).trim();
+    if (style === 'solid' && !label) return `Divider(color: ${dC(p.color)}, thickness: ${w}, height: ${w + 15})`;
+    return `AbDivider(style: '${style}', color: ${dC(p.color)}, thickness: ${w}${label ? `, label: ${ctx.dartText(p.label)}, labelColor: ${dC(p.labelColor)}, labelAlign: '${s(p.labelAlign) || 'center'}'` : ''})`;
+  },
+  toReactNative: ({ props: p }, ctx) => {
+    const I = ' '.repeat(ctx.indent);
+    const style = s(p.lineStyle) || 'solid';
+    const w = Math.max(1, n(p.weight) || 1);
+    // React Native lines support solid / dashed / dotted; double and zigzag fall back to a thicker or dashed line.
+    const rn = style === 'zigzag' ? 'dashed' : style === 'double' ? 'solid' : style;
+    const bw = style === 'double' ? w * 3 : w;
+    const line = `<View style={{ flex: 1, borderTopWidth: ${bw}, borderStyle: '${rn}', borderColor: '${hex(p.color)}' }} />`;
+    const label = s(p.label).trim();
+    if (!label) return line.replace('flex: 1, ', '');
+    return `<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+${I}  ${line}
+${I}  <Text style={{ color: '${hex(p.labelColor)}', fontSize: 13 }}>{${J(p.label)}}</Text>
+${I}  ${line}
+${I}</View>`;
+  },
 };
 
 export const spacer: WidgetDefinition = {

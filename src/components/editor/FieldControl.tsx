@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { ICON_NAMES, ICONS, iconSvg } from '@/core/icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { fileToIcon, ICON_NAMES, ICONS, iconSvg, isCustomIcon } from '@/core/icons';
 import { sides, sidesText, type Sides } from '@/core/boxStyle';
 import { useEditor } from '@/core/store';
 import { walkNodes } from '@/core/tree';
@@ -31,14 +31,49 @@ function projectColours(doc: AppDoc | null): string[] {
 function IconPicker({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [err, setErr] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const custom = isCustomIcon(value);
   const list = ICON_NAMES.filter((name) => !q || name.includes(q.toLowerCase()) || ICONS[name].label.toLowerCase().includes(q.toLowerCase()));
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setErr('');
+    try {
+      onChange(await fileToIcon(file));
+      setOpen(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not use that file.');
+    }
+  };
   return (
     <div className="iconpick">
       <button id={id} type="button" className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span dangerouslySetInnerHTML={{ __html: iconSvg(value, 20) }} />
-        {ICONS[value]?.label ?? value}
+        {custom ? 'Your icon' : (ICONS[value]?.label ?? value)}
         <span className="caret">▾</span>
       </button>
+      <div className="iconup">
+        <button type="button" className="btn small" onClick={() => fileRef.current?.click()} title="SVG or PNG, square works best">
+          ⬆ Upload your own icon
+        </button>
+        {custom && (
+          <button type="button" className="btn small" onClick={() => onChange('star')}>
+            Use a library icon
+          </button>
+        )}
+        <input
+          ref={fileRef}
+          id={`${id}-file`}
+          type="file"
+          accept="image/svg+xml,image/png,image/jpeg,image/webp,.svg"
+          hidden
+          onChange={(e) => {
+            upload(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+      </div>
+      {err && <p className="hint err">{err}</p>}
       {open && (
         <div className="iconpanel">
           <input id={`${id}-search`} type="text" placeholder="Search icons" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
@@ -57,7 +92,7 @@ function IconPicker({ id, value, onChange }: { id: string; value: string; onChan
                 dangerouslySetInnerHTML={{ __html: iconSvg(name, 20) }}
               />
             ))}
-            {!list.length && <span className="note">No icon matches “{q}”.</span>}
+            {!list.length && <span className="note">No icon matches “{q}”. Upload your own instead.</span>}
           </div>
         </div>
       )}

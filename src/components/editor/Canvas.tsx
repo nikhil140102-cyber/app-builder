@@ -6,7 +6,8 @@ import { pageSource } from '@/core/pageSource';
 import { canDrop, dropAt } from '@/core/actions';
 import { useDnd } from '@/core/dnd';
 import { getWidget } from '@/core/registry';
-import { previewTap } from '@/codegen/actions';
+import { hasAddedLink, previewTap } from '@/codegen/actions';
+import { opacityOf } from '@/core/boxStyle';
 import { n as num, s as str } from '@/codegen/helpers';
 import { iconSvg } from '@/core/icons';
 import { currentPage, DEVICES, useEditor, type DeviceId } from '@/core/store';
@@ -40,7 +41,18 @@ function TemplateNode({ node, item, inRow }: { node: WidgetNode; item: Record<st
   const Render = def.Render;
   const props = fillProps(node.props, item);
   return (
-    <div className={`w${inRow && def.rowFit === 'expanded' ? ' grow' : ''}`} style={layoutStyle(props, inRow)}>
+    <div
+      className={`w${inRow && def.rowFit === 'expanded' ? ' grow' : ''}${hasAddedLink(node) ? ' linked' : ''}`}
+      style={layoutStyle(props, inRow)}
+      onClick={
+        hasAddedLink(node)
+          ? (e) => {
+              e.stopPropagation();
+              runTap(props, item);
+            }
+          : undefined
+      }
+    >
       <Deco p={props}>
       <Render
         node={node}
@@ -149,9 +161,11 @@ function DropZone({ parentId, nodes, horizontal, style }: { parentId: string; no
 function layoutStyle(p: Props, inRow: boolean): React.CSSProperties | undefined {
   const margin = marginCss(p);
   const align = inRow ? '' : str(p._align);
-  if (!margin && !ALIGN_CSS[align]) return undefined;
+  const op = opacityOf(p);
+  if (!margin && !ALIGN_CSS[align] && op === null) return undefined;
   return {
     ...margin,
+    ...(op !== null ? { opacity: op } : {}),
     ...(ALIGN_CSS[align] ? { display: 'flex', flexDirection: 'column', alignItems: ALIGN_CSS[align] } : {}),
   };
 }
@@ -174,7 +188,7 @@ function NodeView({ node, inRow }: { node: WidgetNode; inRow: boolean }) {
   const edit = mode === 'edit';
   return (
     <div
-      className={`w${selected && edit ? ' sel' : ''}${inRow && def.rowFit === 'expanded' ? ' grow' : ''}${dragging ? ' dragging' : ''}`}
+      className={`w${selected && edit ? ' sel' : ''}${inRow && def.rowFit === 'expanded' ? ' grow' : ''}${dragging ? ' dragging' : ''}${!edit && hasAddedLink(node) ? ' linked' : ''}`}
       data-node-id={node.id}
       data-label={def.label}
       draggable={edit}
@@ -186,7 +200,14 @@ function NodeView({ node, inRow }: { node: WidgetNode; inRow: boolean }) {
       }}
       onDragEnd={() => useDnd.getState().end()}
       onClick={(e) => {
-        if (!edit) return;
+        if (!edit) {
+          // Preview: a link added in the "When tapped" settings opens like in the app.
+          if (hasAddedLink(node)) {
+            e.stopPropagation();
+            runTap(fillProps(node.props, pageItem));
+          }
+          return;
+        }
         e.stopPropagation();
         useEditor.getState().select(node.id);
       }}

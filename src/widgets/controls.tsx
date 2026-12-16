@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { flutterOnTap, rnOnTap, TAP_DEFAULTS, TAP_FIELDS } from '@/codegen/actions';
 import { b, dartColor as dC, dartString as dS, fieldKey, hex, jsString as J, n, s } from '@/codegen/helpers';
-import { iconDef, iconSvg } from '@/core/icons';
+import { customIconBase64, iconDef, iconSvg, isCustomIcon } from '@/core/icons';
 import { useEditor } from '@/core/store';
-import type { WidgetDefinition } from '@/core/types';
+import type { Props, WidgetDefinition } from '@/core/types';
 
 /** Splits a "one per line" list into clean, unique options. */
 export function optionList(v: unknown): string[] {
@@ -14,9 +14,37 @@ export function optionList(v: unknown): string[] {
   return [...new Set(list)].length ? [...new Set(list)] : ['Option 1'];
 }
 
-function Svg({ name, size, color }: { name: unknown; size: number; color: string }) {
-  return <span style={{ display: 'inline-flex', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: iconSvg(name, size, color) }} />;
+function Svg({ name, size, color, tint }: { name: unknown; size: number; color: string; tint?: boolean }) {
+  return <span style={{ display: 'inline-flex', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: iconSvg(name, size, color, tint) }} />;
 }
+
+/** Settings shared by the icon widgets for uploaded icons. */
+const TINT_FIELD = {
+  key: 'tint',
+  label: 'Colour my icon',
+  kind: 'boolean' as const,
+  group: 'Style' as const,
+  showIf: (p: Props) => isCustomIcon(p.name),
+  help: 'Paints your uploaded icon in the colour below. Best for one-colour icons. Leave off to keep its own colours.',
+};
+const colorShown = (p: Props) => !isCustomIcon(p.name) || p.tint === true;
+
+/** Flutter code for an icon: a Material icon, or the uploaded picture. */
+function flutterIcon(p: Props): string {
+  if (!isCustomIcon(p.name)) return `Icon(Icons.${iconDef(p.name).flutter}, size: ${n(p.size)}, color: ${dC(p.color)})`;
+  const tint = p.tint === true ? `, color: ${dC(p.color)}, colorBlendMode: BlendMode.srcIn` : '';
+  return `Image.memory(base64Decode('${customIconBase64(p.name)}'), width: ${n(p.size)}, height: ${n(p.size)}, fit: BoxFit.contain${tint})`;
+}
+
+/** React Native code for an icon: a Material icon, or the uploaded picture. */
+function rnIcon(p: Props): string {
+  if (!isCustomIcon(p.name)) return `<MaterialIcons name=${J(iconDef(p.name).rn)} size={${n(p.size)}} color="${hex(p.color)}" />`;
+  const tint = p.tint === true ? `, tintColor: '${hex(p.color)}'` : '';
+  return `<Image source={{ uri: '${String(p.name)}' }} style={{ width: ${n(p.size)}, height: ${n(p.size)}${tint} }} resizeMode="contain" />`;
+}
+
+/** Name read out by screen readers when the icon has no label. */
+const iconLabel = (p: Props) => (isCustomIcon(p.name) ? 'Icon' : iconDef(p.name).label);
 
 export const icon: WidgetDefinition = {
   type: 'icon',
@@ -27,11 +55,12 @@ export const icon: WidgetDefinition = {
   fields: [
     { key: 'name', label: 'Icon', kind: 'icon' },
     { key: 'size', label: 'Size', kind: 'number', min: 12, max: 96, group: 'Style' },
-    { key: 'color', label: 'Colour', kind: 'color', group: 'Style' },
+    TINT_FIELD,
+    { key: 'color', label: 'Colour', kind: 'color', group: 'Style', showIf: colorShown },
   ],
-  Render: ({ props: p }) => <Svg name={p.name} size={n(p.size)} color={hex(p.color)} />,
-  toFlutter: ({ props: p }) => `Icon(Icons.${iconDef(p.name).flutter}, size: ${n(p.size)}, color: ${dC(p.color)})`,
-  toReactNative: ({ props: p }) => `<MaterialIcons name=${J(iconDef(p.name).rn)} size={${n(p.size)}} color="${hex(p.color)}" />`,
+  Render: ({ props: p }) => <Svg name={p.name} size={n(p.size)} color={hex(p.color)} tint={p.tint === true} />,
+  toFlutter: ({ props: p }) => flutterIcon(p),
+  toReactNative: ({ props: p }) => rnIcon(p),
 };
 
 export const iconButton: WidgetDefinition = {
@@ -44,7 +73,8 @@ export const iconButton: WidgetDefinition = {
     { key: 'name', label: 'Icon', kind: 'icon' },
     { key: 'label', label: 'Description (for screen readers)', kind: 'text' },
     { key: 'size', label: 'Icon size', kind: 'number', min: 12, max: 48, group: 'Style' },
-    { key: 'color', label: 'Icon colour', kind: 'color', group: 'Style' },
+    TINT_FIELD,
+    { key: 'color', label: 'Icon colour', kind: 'color', group: 'Style', showIf: colorShown },
     { key: 'bg', label: 'Background', kind: 'color', group: 'Style' },
     ...TAP_FIELDS,
   ],
@@ -55,15 +85,15 @@ export const iconButton: WidgetDefinition = {
       onClick={() => mode === 'preview' && runTap(p)}
       style={{ display: 'inline-flex', padding: 10, borderRadius: 999, background: hex(p.bg), cursor: mode === 'preview' ? 'pointer' : undefined }}
     >
-      <Svg name={p.name} size={n(p.size)} color={hex(p.color)} />
+      <Svg name={p.name} size={n(p.size)} color={hex(p.color)} tint={p.tint === true} />
     </span>
   ),
   toFlutter: ({ props: p }, ctx) =>
-    `IconButton(onPressed: ${flutterOnTap(p, ctx)}, tooltip: ${dS(s(p.label) || iconDef(p.name).label)}, style: IconButton.styleFrom(backgroundColor: ${dC(p.bg)}), icon: Icon(Icons.${iconDef(p.name).flutter}, size: ${n(p.size)}, color: ${dC(p.color)}))`,
+    `IconButton(onPressed: ${flutterOnTap(p, ctx)}, tooltip: ${dS(s(p.label) || iconLabel(p))}, style: IconButton.styleFrom(backgroundColor: ${dC(p.bg)}), icon: ${flutterIcon(p)})`,
   toReactNative: ({ props: p }, ctx) => {
     const I = ' '.repeat(ctx.indent);
-    return `<Pressable onPress={${rnOnTap(p, ctx)}} accessibilityLabel={${J(s(p.label) || iconDef(p.name).label)}} style={{ backgroundColor: '${hex(p.bg)}', borderRadius: 999, padding: 10, alignSelf: 'flex-start' }}>
-${I}  <MaterialIcons name=${J(iconDef(p.name).rn)} size={${n(p.size)}} color="${hex(p.color)}" />
+    return `<Pressable onPress={${rnOnTap(p, ctx)}} accessibilityLabel={${J(s(p.label) || iconLabel(p))}} style={{ backgroundColor: '${hex(p.bg)}', borderRadius: 999, padding: 10, alignSelf: 'flex-start' }}>
+${I}  ${rnIcon(p)}
 ${I}</Pressable>`;
   },
 };

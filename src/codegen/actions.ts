@@ -12,15 +12,27 @@ const BACKEND_TAPS: TapKind[] = ['signIn', 'signUp', 'signOut', 'save', 'sendCod
 const OTP_TAPS: TapKind[] = ['sendCode', 'verifyCode'];
 /** Widgets that have a "When tapped" action. */
 export const TAP_WIDGETS = new Set(['button', 'iconbutton', 'chip']);
+/** Widgets that can't take a link (form controls handle their own taps; lists and spacers have nothing to tap). */
+export const NO_LINK = new Set(['input', 'checkbox', 'switch', 'dropdown', 'datalist', 'spacer', 'divider']);
+/** True for widgets that run an action when tapped: buttons, chips, and any other widget given a link. */
+export const isTappable = (n: { type: string; props: Props }) => TAP_WIDGETS.has(n.type) || (!NO_LINK.has(n.type) && tapKind(n.props) !== 'none');
+/** Widgets with a link added through the universal "When tapped" setting (not their own). */
+export const hasAddedLink = (n: { type: string; props: Props }) => !TAP_WIDGETS.has(n.type) && !NO_LINK.has(n.type) && tapKind(n.props) !== 'none';
 /** Taps that need the page's form state (filters). */
 export const usesPageState = (p: Props) => tapKind(p) === 'filter';
 export const usesBackend = (p: Props) => BACKEND_TAPS.includes(tapKind(p));
 
 export function tapKind(p: Props): TapKind {
   const t = s(p.tap) as TapKind;
-  if (t) return t;
-  return s(p.action) ? 'page' : 'none';
+  if (t && t !== 'none') return t;
+  if (!t && s(p.action)) return 'page';
+  // The simple "Link" box: a website, tel:, mailto: or WhatsApp address.
+  if (s(p._link).trim()) return 'link';
+  return 'none';
 }
+
+/** The address a "link" tap opens: the Link box, or the website field of the "Open a website" action. */
+export const linkUrl = (p: Props) => (s(p.tap) === 'link' ? s(p.url) : s(p._link).trim() || s(p.url));
 
 export const TAP_DEFAULTS: Props = { via: 'email', tap: 'none', action: '', after: '', url: 'https://', phone: '', message: 'Done!', saveTo: 'table', table: '', api: '', withItem: false, filterField: 'category', filterValue: '' };
 
@@ -101,6 +113,32 @@ export const TAP_FIELDS: FieldDef[] = [
   { key: 'message', label: 'Message', kind: 'text', group: 'Action', showIf: (p) => tapKind(p) === 'message' || tapKind(p) === 'save', help: 'For "Save the form": shown after saving.' },
 ];
 
+/** The simple "Link" box every widget gets (except form controls, lists, spacers and dividers). */
+export const LINK_FIELD: FieldDef = {
+  key: '_link',
+  label: 'Link',
+  kind: 'text',
+  group: 'Action',
+  help: 'Paste a website, phone (tel:+91…), email (mailto:…) or WhatsApp (https://wa.me/91…) link. Leave empty for no link.',
+};
+
+/** Fields added to widgets that don't have their own "When tapped" setting. */
+export const ADDED_LINK_FIELDS: FieldDef[] = [
+  LINK_FIELD,
+  ...TAP_FIELDS.map((f) =>
+    f.key === 'tap'
+      ? { ...f, label: 'Or choose an action', showIf: (p: Props) => !s(p._link).trim() }
+      : { ...f, showIf: (p: Props) => !s(p._link).trim() && (!f.showIf || f.showIf(p)) },
+  ),
+];
+
+/** The link / action settings shown for a widget type. */
+export function linkFieldsFor(type: string): FieldDef[] {
+  if (NO_LINK.has(type)) return [];
+  if (TAP_WIDGETS.has(type)) return [{ ...LINK_FIELD, showIf: (p: Props) => !s(p.tap) || s(p.tap) === 'none' || !!s(p._link).trim() }];
+  return ADDED_LINK_FIELDS;
+}
+
 const digits = (v: unknown) => s(v as string).replace(/[^\d+]/g, '');
 const waNumber = (v: unknown) => s(v as string).replace(/\D/g, '');
 
@@ -125,7 +163,7 @@ export function flutterOnTap(p: Props, ctx: CodegenContext): string {
     case 'filter':
       return `() => setValue(${dS(s(p.filterField).trim() || 'filter')}, ${dS(p.filterValue)})`;
     case 'link':
-      return `() => launchUrl(Uri.parse(${dS(p.url)}), mode: LaunchMode.externalApplication)`;
+      return `() => launchUrl(Uri.parse(${dS(linkUrl(p))}), mode: LaunchMode.externalApplication)`;
     case 'call':
       return `() => launchUrl(Uri.parse(${dS('tel:' + digits(p.phone))}))`;
     case 'whatsapp':
@@ -183,7 +221,7 @@ export function rnOnTap(p: Props, ctx: CodegenContext): string {
     case 'filter':
       return '() => {}';
     case 'link':
-      return `() => Linking.openURL(${J(p.url)})`;
+      return `() => Linking.openURL(${J(linkUrl(p))})`;
     case 'call':
       return `() => Linking.openURL(${J('tel:' + digits(p.phone))})`;
     case 'whatsapp':
@@ -212,7 +250,7 @@ export function previewTap(p: Props): { page?: string; toast?: string; back?: bo
     case 'filter':
       return { filter: { field: s(p.filterField).trim() || 'filter', value: s(p.filterValue) } };
     case 'link':
-      return { toast: `Opens ${s(p.url)}` };
+      return { toast: `Opens ${linkUrl(p)}` };
     case 'call':
       return { toast: `Calls ${s(p.phone) || '(no number set)'}` };
     case 'whatsapp':

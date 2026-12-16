@@ -1,5 +1,6 @@
-import { flutterDeco, flutterMargin, rnBoxStyle } from '@/core/boxStyle';
+import { flutterDeco, flutterMargin, opacityOf, rnBoxStyle } from '@/core/boxStyle';
 import { getWidget } from '@/core/registry';
+import { flutterOnTap, hasAddedLink, rnOnTap } from './actions';
 import type { AppDoc, CodegenContext, WidgetNode } from '@/core/types';
 import { dartString, jsString, n, pad, pascal, s as str, slug, snake, uniqueNames } from './helpers';
 
@@ -89,12 +90,19 @@ export function makeRenderer(doc: AppDoc, target: Target) {
     const align = inRow ? '' : str(node.props._align);
     if (target === 'flutter') {
       code = flutterDeco(node.props, code);
+      // A link added to a widget that has no tap of its own (text, image, card…).
+      if (hasAddedLink(node)) code = `InkWell(onTap: ${flutterOnTap(node.props, ctx)}, child: ${code})`;
       if (FLUTTER_ALIGN[align]) code = `Align(alignment: ${FLUTTER_ALIGN[align]}, child: ${code})`;
       code = flutterMargin(node.props, code);
+      const op = opacityOf(node.props);
+      if (op !== null) code = `Opacity(opacity: ${op}, child: ${code})`;
     } else {
       const box = rnBoxStyle(node.props);
+      if (hasAddedLink(node)) code = `<Pressable onPress={${rnOnTap(node.props, ctx)}}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</Pressable>`;
       if (box) code = `<View style={{ ${box} }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
       if (RN_ALIGN[align]) code = `<View style={{ alignItems: '${RN_ALIGN[align]}' }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
+      const op = opacityOf(node.props);
+      if (op !== null) code = `<View style={{ opacity: ${op} }}>\n${pad(indent + 2)}${code.replace(/\n/g, '\n  ')}\n${pad(indent)}</View>`;
     }
 
     // In an "equal columns" row every child gets the same width, like table cells.

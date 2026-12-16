@@ -1,7 +1,7 @@
 import { getWidget } from '@/core/registry';
 import { walkNodes } from '@/core/tree';
 import type { AppDoc } from '@/core/types';
-import { TAP_WIDGETS, tapKind, usesBackend } from './actions';
+import { isTappable, linkUrl, tapKind, usesBackend } from './actions';
 import { fieldKey } from './helpers';
 import { splitList } from '@/widgets/data';
 import { ORG_PATTERN, pascal } from './helpers';
@@ -18,12 +18,12 @@ export function checkProject(doc: AppDoc): Check[] {
   const pageIds = new Set(doc.pages.map((p) => p.id));
   const reachable = new Set<string>([doc.pages[0].id]);
 
-  if (!doc.name.trim()) out.push({ level: 'error', message: 'Give the app a name (right panel → App name).' });
+  if (!doc.name.trim()) out.push({ level: 'error', message: 'Give the app a name (Backend button → App details).' });
   if (!/[a-zA-Z]/.test(doc.name)) out.push({ level: 'warning', message: 'The app name has no letters, so the code will use a default name like "my_app".' });
   if (doc.org && !ORG_PATTERN.test(doc.org)) {
     out.push({ level: 'warning', message: `App ID prefix "${doc.org}" is not valid. Use lowercase words separated by dots, like com.yourcompany. "com.example" will be used.` });
   } else if (!doc.org || doc.org === 'com.example') {
-    out.push({ level: 'tip', message: 'Set your own App ID prefix (right panel → App, for example com.yourcompany) before publishing to the Play Store or App Store.' });
+    out.push({ level: 'tip', message: 'Set your own App ID prefix (Backend button → App details, for example com.yourcompany) before publishing to the Play Store or App Store.' });
   }
 
   const seen = new Map<string, string>();
@@ -44,12 +44,12 @@ export function checkProject(doc: AppDoc): Check[] {
         if (f.kind !== 'page' || (f.showIf && !f.showIf(n.props))) continue;
         const target = String(n.props[f.key] ?? '');
         if (target && pageIds.has(target)) reachable.add(target);
-        else if (target) out.push({ level: 'warning', message: `A ${def.label.toLowerCase()} on "${page.name}" points to a page that was deleted. It will do nothing.`, pageId: page.id });
-        else if (tapKind(n.props) === 'page') out.push({ level: 'warning', message: `A ${def.label.toLowerCase()} on "${page.name}" is set to go to a page, but no page is chosen.`, pageId: page.id });
+        else if (target) out.push({ level: 'warning', message: `${/^[aeiou]/i.test(def.label) ? "An" : "A"} ${def.label.toLowerCase()} on "${page.name}" points to a page that was deleted. It will do nothing.`, pageId: page.id });
+        else if (tapKind(n.props) === 'page') out.push({ level: 'warning', message: `${/^[aeiou]/i.test(def.label) ? "An" : "A"} ${def.label.toLowerCase()} on "${page.name}" is set to go to a page, but no page is chosen.`, pageId: page.id });
       }
-      if ((n.type === 'button' || n.type === 'iconbutton') && tapKind(n.props) === 'none') out.push({ level: 'tip', message: `A ${def.label.toLowerCase()} on "${page.name}" does nothing when tapped. Set "When tapped" in its Action section.`, pageId: page.id });
-      if (['link'].includes(tapKind(n.props)) && !/^https?:\/\/[^/\s]+\.[^\s]+/.test(String(n.props.url ?? ''))) out.push({ level: 'warning', message: `A ${def.label.toLowerCase()} on "${page.name}" opens a website, but the address is incomplete.`, pageId: page.id });
-      if (['call', 'whatsapp'].includes(tapKind(n.props)) && String(n.props.phone ?? '').replace(/\D/g, '').length < 8) out.push({ level: 'warning', message: `A ${def.label.toLowerCase()} on "${page.name}" needs a phone number with country code.`, pageId: page.id });
+      if ((n.type === 'button' || n.type === 'iconbutton') && tapKind(n.props) === 'none') out.push({ level: 'tip', message: `${/^[aeiou]/i.test(def.label) ? "An" : "A"} ${def.label.toLowerCase()} on "${page.name}" does nothing when tapped. Add a Link or choose "When tapped" in its Content tab.`, pageId: page.id });
+      if (tapKind(n.props) === 'link' && !/^(https?:\/\/[^/\s]+\.[^\s]+|tel:\+?[\d\s-]{6,}|mailto:\S+@\S+|whatsapp:\S+)/i.test(linkUrl(n.props))) out.push({ level: 'warning', message: `${/^[aeiou]/i.test(def.label) ? "An" : "A"} ${def.label.toLowerCase()} on "${page.name}" has a link that is incomplete. Use https://…, tel:+91…, or mailto:…`, pageId: page.id });
+      if (['call', 'whatsapp'].includes(tapKind(n.props)) && String(n.props.phone ?? '').replace(/\D/g, '').length < 8) out.push({ level: 'warning', message: `${/^[aeiou]/i.test(def.label) ? "An" : "A"} ${def.label.toLowerCase()} on "${page.name}" needs a phone number with country code.`, pageId: page.id });
       if (n.type === 'button' && !String(n.props.label ?? '').trim()) out.push({ level: 'warning', message: `A button on "${page.name}" has no label.`, pageId: page.id });
       if (n.type === 'image' && !String(n.props.src ?? '').trim()) out.push({ level: 'tip', message: `An image on "${page.name}" has no URL, so the app shows a grey placeholder.`, pageId: page.id });
       if (n.children && !n.children.length) out.push({ level: 'tip', message: `An empty ${def.label.toLowerCase()} on "${page.name}" can be removed.`, pageId: page.id });
@@ -67,7 +67,7 @@ export function checkProject(doc: AppDoc): Check[] {
     });
     walkNodes(page.nodes, (n) => {
       const t = tapKind(n.props);
-      if (TAP_WIDGETS.has(n.type) && usesBackend(n.props)) {
+      if (isTappable(n) && usesBackend(n.props)) {
         usesData = true;
         if (!(t === 'save' && String(n.props.saveTo) === 'api')) needsBackend = true;
         if ((t === 'signIn' || t === 'signUp') && !(keys.has('email') && keys.has('password')))
@@ -117,7 +117,7 @@ export function checkProject(doc: AppDoc): Check[] {
     const filterTaps = new Set<string>();
     const listFilters = new Set<string>();
     walkNodes(page.nodes, (n) => {
-      if (TAP_WIDGETS.has(n.type) && tapKind(n.props) === 'filter') filterTaps.add(String(n.props.filterField ?? '').trim() || 'filter');
+      if (isTappable(n) && tapKind(n.props) === 'filter') filterTaps.add(String(n.props.filterField ?? '').trim() || 'filter');
       if (n.type === 'datalist' || n.type === 'total') splitList(n.props.filterBy).forEach((k) => listFilters.add(k));
     });
     for (const k of listFilters) {
@@ -144,7 +144,7 @@ export function checkProject(doc: AppDoc): Check[] {
   if (usesData) out.push({ level: 'tip', message: 'Sign-in, Data lists and saving forms work in the Flutter export. The React Native export shows the screens without them for now.' });
 
   if (doc.nav?.enabled) {
-    if (doc.nav.items.length < 2) out.push({ level: 'warning', message: 'The bottom navigation bar needs at least 2 pages (right panel → App → Bottom navigation).' });
+    if (doc.nav.items.length < 2) out.push({ level: 'warning', message: 'The bottom navigation bar needs at least 2 pages (Backend button → Bottom navigation).' });
     if (doc.nav.items.length > 5) out.push({ level: 'warning', message: 'The bottom navigation bar has more than 5 tabs. Phones fit 3–5 comfortably.' });
     if (doc.nav.items.length && !doc.nav.items.some((it) => it.pageId === doc.pages[0].id)) out.push({ level: 'warning', message: `The start page "${doc.pages[0].name}" is not in the bottom navigation bar, so the bar only appears after users open one of its pages.` });
     doc.nav.items.forEach((it) => reachable.add(it.pageId));

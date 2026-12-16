@@ -103,3 +103,11 @@ export function rnBoxStyle(p: Props): string {
   }
   return st.join(', ');
 }
+
+/** Opacity from the Advanced tab as 0–1, or null when the widget is fully solid (the default). */
+export function opacityOf(p: Props): number | null {
+  const raw = p._op;
+  if (raw === undefined || raw === null || raw === '') return null;
+  const v = Math.max(0, Math.min(100, Number(raw)));
+  return Number.isFinite(v) && v < 100 ? Math.round(v) / 100 : null;
+}

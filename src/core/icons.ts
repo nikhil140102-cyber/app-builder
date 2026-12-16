@@ -51,7 +51,50 @@ export function iconDef(name: unknown): IconDef {
   return ICONS[String(name)] ?? ICONS.star;
 }
 
-/** Inline SVG markup for the editor. */
-export function iconSvg(name: unknown, size = 24, color = 'currentColor'): string {
+/** Icons uploaded by the user are stored as a PNG data URL in place of the icon name. */
+export const isCustomIcon = (name: unknown) => /^data:image\/(png|jpeg|webp|gif);base64,/.test(String(name ?? ''));
+
+/** The base64 part of an uploaded icon (for Flutter's Image.memory). */
+export const customIconBase64 = (name: unknown) => String(name ?? '').replace(/^data:image\/[a-z]+;base64,/, '');
+
+/** Inline SVG markup for the editor. Uploaded icons keep their colours unless `tint` is set. */
+export function iconSvg(name: unknown, size = 24, color = 'currentColor', tint = false): string {
+  if (isCustomIcon(name)) {
+    const url = String(name);
+    return tint && color !== 'currentColor'
+      ? `<span style="display:inline-block;width:${size}px;height:${size}px;background:${color};-webkit-mask:url(${url}) center/contain no-repeat;mask:url(${url}) center/contain no-repeat"></span>`
+      : `<img src="${url}" width="${size}" height="${size}" alt="" style="object-fit:contain;display:block" />`;
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${iconDef(name).svg}</svg>`;
+}
+
+/**
+ * Turns an uploaded file (SVG, PNG, JPG, WebP) into a small square PNG icon, keeping the whole picture
+ * (no cropping) on a transparent background. Small enough to store in the project and the exported code.
+ */
+export function fileToIcon(file: File, size = 96): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!/^image\//.test(file.type) && !/\.svg$/i.test(file.name)) return reject(new Error('Please choose an image file (SVG or PNG).'));
+    if (file.size > 2 * 1024 * 1024) return reject(new Error('That file is over 2 MB. Please use a smaller icon.'));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read that file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('That image could not be opened.'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const g = canvas.getContext('2d');
+        if (!g) return reject(new Error('Your browser could not draw the icon.'));
+        const w = img.naturalWidth || size;
+        const h = img.naturalHeight || size;
+        const k = Math.min(size / w, size / h);
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, (size - w * k) / 2, (size - h * k) / 2, w * k, h * k);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
 }

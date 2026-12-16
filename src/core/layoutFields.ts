@@ -25,4 +25,12 @@ export const LAYOUT_FIELDS: FieldDef[] = [
     options: ['', 'soft', 'medium', 'strong'],
     optionLabels: ['None', 'Soft', 'Medium', 'Strong'],
   },
+  {
+    key: '_op',
+    label: 'Opacity',
+    kind: 'select',
+    group: 'Background & border',
+    options: ['', '90', '75', '60', '50', '35', '20'],
+    optionLabels: ['100% (solid)', '90%', '75%', '60%', '50%', '35%', '20%'],
+  },
 ];

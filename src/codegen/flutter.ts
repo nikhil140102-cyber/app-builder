@@ -1,9 +1,9 @@
 import { brand } from '@/config/brand';
-import { iconDef } from '@/core/icons';
+import { iconDef, isCustomIcon } from '@/core/icons';
 import { walkNodes } from '@/core/tree';
 import type { AppDoc, GeneratedFile, PageDoc, WidgetNode } from '@/core/types';
 import { FORM_HELPER_TYPES } from '@/widgets/controls';
-import { needsLauncher, TAP_WIDGETS, tapKind, usesBackend, usesPageState } from './actions';
+import { isTappable, needsLauncher, tapKind, usesBackend, usesPageState } from './actions';
 import { hasBinding, makeRenderer, navPages } from './common';
 import { backendFiles, backendPackages } from './flutterBackend';
 import { flutterWorkflow } from './workflow';
@@ -23,6 +23,84 @@ export function googleFontMethod(font: string): string | null {
   return words.map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase())).join('') + 'TextTheme';
 }
 
+/** Divider with dashed / dotted / double / zigzag lines and optional text in the middle. */
+const AB_DIVIDER = `import 'package:flutter/material.dart';
+
+/// A divider line: solid, dashed, dotted, double or zigzag, with optional text in it.
+class AbDivider extends StatelessWidget {
+  const AbDivider({super.key, this.style = 'solid', this.color = const Color(0xFFE2E2E2), this.thickness = 1, this.label, this.labelColor = const Color(0xFF7A7A7A), this.labelAlign = 'center'});
+
+  final String style;
+  final Color color;
+  final double thickness;
+  final String? label;
+  final Color labelColor;
+  final String labelAlign;
+
+  Widget _line() => SizedBox(
+        height: style == 'zigzag' ? thickness * 4 + 4 : (style == 'double' ? thickness * 3 + 2 : thickness + 2),
+        child: CustomPaint(painter: _LinePainter(style, color, thickness), size: Size.infinite),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = label?.trim() ?? '';
+    if (text.isEmpty) return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: _line());
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(children: [
+        labelAlign == 'start' ? SizedBox(width: 16, child: _line()) : Expanded(child: _line()),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(text, style: TextStyle(color: labelColor, fontSize: 13))),
+        labelAlign == 'end' ? SizedBox(width: 16, child: _line()) : Expanded(child: _line()),
+      ]),
+    );
+  }
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.style, this.color, this.thickness);
+  final String style;
+  final Color color;
+  final double thickness;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = thickness
+      ..style = PaintingStyle.stroke
+      ..strokeCap = style == 'dotted' ? StrokeCap.round : StrokeCap.butt;
+    final y = size.height / 2;
+    switch (style) {
+      case 'dashed':
+      case 'dotted':
+        final dash = style == 'dashed' ? thickness * 6 : 0.01;
+        final gap = style == 'dashed' ? thickness * 4 : thickness * 3;
+        for (double x = 0; x < size.width; x += dash + gap) {
+          canvas.drawLine(Offset(x, y), Offset((x + dash).clamp(0, size.width).toDouble(), y), paint);
+        }
+      case 'double':
+        canvas.drawLine(Offset(0, y - thickness), Offset(size.width, y - thickness), paint);
+        canvas.drawLine(Offset(0, y + thickness), Offset(size.width, y + thickness), paint);
+      case 'zigzag':
+        final h = thickness * 2;
+        final path = Path()..moveTo(0, y + h / 2);
+        var up = true;
+        for (double x = h * 2; x <= size.width + h * 2; x += h * 2) {
+          path.lineTo(x, up ? y - h / 2 : y + h / 2);
+          up = !up;
+        }
+        canvas.drawPath(path, paint);
+      default:
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LinePainter old) => old.style != style || old.color != color || old.thickness != thickness;
+}
+`;
+
 export function generateFlutter(doc: AppDoc): GeneratedFile[] {
   const { names, renderList } = makeRenderer(doc, 'flutter');
   const pkg = flutterPackageName(doc);
@@ -30,13 +108,15 @@ export function generateFlutter(doc: AppDoc): GeneratedFile[] {
   const files: GeneratedFile[] = [];
   const tabs = navPages(doc);
   const tabIndex = new Map(tabs.map((t, i) => [t.pageId, i]));
-  const isTap = (nd: WidgetNode) => TAP_WIDGETS.has(nd.type);
+  const isTap = (nd: WidgetNode) => isTappable(nd);
   const pageUses = (page: PageDoc) => {
-    const u = { launcher: false, forms: false, inputs: false, actions: false, backend: false, api: false, dataList: false };
+    const u = { launcher: false, forms: false, inputs: false, actions: false, backend: false, api: false, dataList: false, divider: false, customIcon: false };
     walkNodes(page.nodes, (nd) => {
       if (isTap(nd) && needsLauncher(nd.props)) u.launcher = true;
       if (FORM_HELPER_TYPES.has(nd.type)) u.forms = true;
+      if (nd.type === 'divider' && (String(nd.props.lineStyle ?? 'solid') !== 'solid' || String(nd.props.label ?? '').trim())) u.divider = true;
       if (nd.type === 'input') u.inputs = true;
+      if ((nd.type === 'icon' || nd.type === 'iconbutton') && isCustomIcon(nd.props.name)) u.customIcon = true;
       // Search / filter needs the page's field state (value(), setValue(), changes).
       if (isTap(nd) && usesPageState(nd.props)) u.inputs = true;
       if ((nd.type === 'datalist' || nd.type === 'total') && String(nd.props.filterBy ?? '').trim()) u.inputs = true;
@@ -194,6 +274,8 @@ ${routes}
 ${shell}`,
   });
 
+  if (all.some((u) => u.divider)) files.push({ path: 'lib/widgets/ab_divider.dart', content: AB_DIVIDER });
+
   if (usesForms) {
     files.push({
       path: 'lib/widgets/form_controls.dart',
@@ -327,6 +409,7 @@ class _${nm.className}State extends State<${nm.className}> with PageActions {`
       uses.dataList ? "import '../backend/data_list.dart';" : '',
       uses.stateful ? "import '../backend/page_actions.dart';" : '',
       uses.forms ? "import '../widgets/form_controls.dart';" : '',
+      uses.divider ? "import '../widgets/ab_divider.dart';" : '',
     ]
       .filter((l, i, arr) => l || (i === 1 && arr.slice(2).some(Boolean)))
       .join('\n');
@@ -335,7 +418,7 @@ class _${nm.className}State extends State<${nm.className}> with PageActions {`
       : '';
     files.push({
       path: `lib/pages/${nm.fileName}`,
-      content: `import 'package:flutter/material.dart';
+      content: `${uses.customIcon ? "import 'dart:convert';\n\n" : ''}import 'package:flutter/material.dart';
 ${pageImportLines ? pageImportLines + '\n' : ''}
 ${head}
   @override
